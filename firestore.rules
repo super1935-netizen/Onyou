@@ -2,17 +2,45 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 관리자 아이디 (talent.html 의 ADMIN_ID 와 같게)
-    function isAdmin() {
+    function memberPath() { return /databases/$(database)/documents/members/$(request.auth.uid); }
+    function secretPath(t) { return /databases/$(database)/documents/secrets/$(t); }
+
+    // 이 기기가 아이디 t 로 로그인돼 있고, 비밀번호가 바뀌지 않았는지
+    function loggedInAs(t) {
       return request.auth != null
-        && request.auth.token.email == 'admin@talent-check.app';
+        && exists(memberPath())
+        && get(memberPath()).data.tid == t
+        && exists(secretPath(t))
+        && get(memberPath()).data.h == get(secretPath(t)).data.h;
+    }
+    // 관리자 아이디 (talent.html 의 ADMIN_ID 와 같게)
+    function isAdmin() { return loggedInAs('admin'); }
+
+    // 비밀번호(암호화된 값): 아무도 읽을 수 없음
+    // 새 아이디 등록은 누구나, 비밀번호 변경은 관리자만
+    match /secrets/{t} {
+      allow read, delete: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['h'])
+        && request.resource.data.h is string && request.resource.data.h.size() == 64;
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['h'])
+        && request.resource.data.h is string && request.resource.data.h.size() == 64;
     }
 
-    // 각 선생님은 자기 분반(자기 계정)의 데이터만 읽고 쓸 수 있음
-    // 관리자는 모든 분반을 읽고 쓸 수 있음
-    match /classes/{uid}/{rest=**} {
-      allow read, write: if request.auth != null
-        && (request.auth.uid == uid || isAdmin());
+    // 로그인 기록: 비밀번호가 맞을 때만 만들 수 있음
+    match /members/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tid', 'h'])
+        && request.resource.data.tid is string
+        && exists(secretPath(request.resource.data.tid))
+        && get(secretPath(request.resource.data.tid)).data.h == request.resource.data.h;
+    }
+
+    // 분반 기록: 담당 선생님과 관리자만
+    match /classes/{t}/{rest=**} {
+      allow read, write: if loggedInAs(t) || isAdmin();
     }
   }
 }
