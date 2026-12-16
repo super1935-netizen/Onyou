@@ -224,7 +224,7 @@ function renderStats(){
   const soon = u.filter(f => daysLeft(f.exp) >= 0);
   const bar = groups => {
     const tot = groups.reduce((s, g) => s + g[1], 0) || 1;
-    const colors = ['#1f7ae0','#14a37a','#f2a33a','#d9452b','#7a5af5','#0aa2c0','#c05621','#718096','#d53f8c','#2f855a','#b7791f','#4a5568','#805ad5','#319795'];
+    const colors = ['#0b8a86','#f2a33a','#1f9d6b','#d9452b','#7a5af5','#0aa2c0','#c05621','#718096','#d53f8c','#2f855a','#b7791f','#4a5568','#805ad5','#319795'];
     return `<div class="sbar">${groups.map((g, i) => `<i style="width:${g[1] / tot * 100}%;background:${colors[i % colors.length]}"></i>`).join('')}</div>
       <ul class="legend">${groups.map((g, i) => `<li><span style="background:${colors[i % colors.length]}"></span>${esc(g[0])}<b>${g[1]}개</b><small>${Math.round(g[1] / tot * 100)}%</small></li>`).join('')}</ul>`;
   };

@@ -1,4 +1,4 @@
-const CACHE = 'fridge-recipe-v5';
+const CACHE = 'fridge-recipe-v6';
 const SHELL = ['./', './index.html', './app.js', './recipes.js', './foods.js', './firebase.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
