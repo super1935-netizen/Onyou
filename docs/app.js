@@ -13,7 +13,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem('fr_'+k, JSON.stringify(v)); }catch(e){} if (SYNC.includes(k)) autosave(k); }
 };
 const SYNC = ['fridge','pantry','cart','cat','log','meals'];
-const FC = window.FOOD_CATS, FO = window.FOOD_OVERRIDE;
+const FC = window.FOOD_CATS;
 const LOCS = ['냉장','냉동','실온'];
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -21,19 +21,30 @@ const today = () => ymd(new Date());
 const addDays = (n, from) => { const d = from ? new Date(from + 'T00:00') : new Date(); d.setDate(d.getDate() + n); return ymd(d); };
 const daysLeft = exp => exp ? Math.round((new Date(exp + 'T00:00') - new Date(today() + 'T00:00')) / 864e5) : null;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function foodCat(n){
+/* 재료 사전: '이름:위치:일수' → {n, c, g, e, loc, d, base} */
+const FIDX = new Map(), FALL = [];
+for (const c of FC) for (const g of c.groups){
+  g.list = g.items.map(raw => {
+    const [n, l, dd] = raw.split(':');
+    const e = {n, c: c.k, g: g.g, e: g.e || c.e, loc: l || g.loc || c.loc, d: dd != null ? +dd : (g.d != null ? g.d : c.d), base: g.base || '', pantry: !!c.pantry};
+    if (!FIDX.has(norm(n))){ FIDX.set(norm(n), e); FALL.push(e); }
+    return e;
+  });
+}
+const FLONG = FALL.filter(e => norm(e.n).length >= 2 && !e.pantry).sort((a, b) => norm(b.n).length - norm(a.n).length);
+const PANTRY_SET = new Set(PANTRY_NAMES.concat(FALL.filter(e => e.pantry).map(e => norm(e.n))));
+function foodInfo(n){
   const k = norm(n);
-  return FC.find(c => c.items.some(i => norm(i) === k)) || FC.find(c => c.items.some(i => i.length >= 2 && k.includes(norm(i)))) || null;
+  return FIDX.get(k) || FLONG.find(e => k.includes(norm(e.n))) || null;
 }
 function newItem(n, at){
-  const c = foodCat(n), o = FO[norm(n)];
-  const loc = o ? o[0] : c ? c.loc : '냉장', d = o ? o[1] : c ? c.d : 0;
-  return {id: uid(), n: String(n), loc, q: 1, exp: d ? addDays(d) : '', c: c ? c.k : '기타', at: at || Date.now()};
+  const e = foodInfo(n);
+  return {id: uid(), n: String(n), loc: e ? e.loc : '냉장', q: 1, exp: e && e.d ? addDays(e.d) : '', c: e ? e.c : '기타', at: at || Date.now()};
 }
 const fixItems = arr => (Array.isArray(arr) ? arr : []).map(x => typeof x === 'string' ? newItem(x)
   : {id: String(x.id || uid()), n: String(x.n || ''), loc: LOCS.includes(x.loc) ? x.loc : '냉장', q: Math.max(1, +x.q || 1), exp: /^\d{4}-\d\d-\d\d$/.test(x.exp) ? x.exp : '', c: String(x.c || '기타'), at: +x.at || Date.now()}).filter(x => x.n);
 let fridge = fixItems(store.get('fridge', ['계란','김치','양파','대파','두부','밥']));
-const names = () => fridge.map(f => f.n);
+const names = () => fridge.flatMap(f => { const e = foodInfo(f.n); return e && e.base && e.base !== f.n ? [f.n, e.base] : [f.n]; });
 let log = store.get('log', []);            // [{t:'add'|'eat'|'toss'|'move', n, at}]
 let meals = store.get('meals', {});        // {'2026-12-16': {'아침':['김치찌개'], ...}}
 let loc = '전체';
@@ -50,7 +61,8 @@ function hasItem(need, list){
     const u = norm(raw);
     if (!u) continue;
     if (cands.includes(u)) return true;
-    if (PANTRY_NAMES.includes(u)) continue;          // '고추장'이 '고추'로 잡히지 않게
+    // 양념은 끝말만 맞춰요: '진간장'→간장 O, '고추장'→고추 X
+    if (PANTRY_SET.has(u)){ if (cands.some(c => c.length >= 2 && u.endsWith(c))) return true; continue; }
     if (cands.some(c => c.length >= 2 && u.includes(c))) return true;
   }
   return false;
@@ -90,7 +102,7 @@ const LIMIT = 5, expanded = {};
 
 /* ── 냉장고 ── */
 const catOf = k => FC.find(c => c.k === k);
-const icon = it => (catOf(it.c) || {e:'🍽️'}).e;
+const icon = it => { const e = foodInfo(it.n); return e ? e.e : (catOf(it.c) || {e:'🍽️'}).e; };
 function addFridge(text, opt = {}){
   const parts = text.split(/[,，、\n]+|\s+/).map(s => s.trim()).filter(Boolean);
   let added = 0;
@@ -139,7 +151,8 @@ function renderFridge(){
       <span class="dd ${d.k}">${d.t}</span><span class="go" aria-hidden="true">›</span></button></li>`; }).join('')
     : `<div class="empty">${loc === '전체' ? '냉장고가 비어 있어요. 재료를 담아 주세요.' : `${loc}에 보관 중인 재료가 없어요.`}</div>`;
   $('quick').innerHTML = QUICK.map(q => `<button type="button" class="chip ${fridge.some(f => norm(f.n) === q) ? 'has' : ''}" data-q="${q}">+ ${q}</button>`).join('');
-  $('pantry').innerHTML = window.PANTRY.map(([n]) => `<button type="button" data-p="${n}" aria-pressed="${pantry.includes(n)}">${n}</button>`).join('');
+  const extra = pantry.filter(n => !PANTRY_NAMES.includes(n));
+  $('pantry').innerHTML = PANTRY_NAMES.concat(extra).map(n => `<button type="button" data-p="${esc(n)}" aria-pressed="${pantry.includes(n)}">${esc(n)}</button>`).join('');
 }
 function renderRecipeLists(){
   const scored = R.map(r => ({r, a: analyze(r)})).filter(x => x.a.have > 0);
@@ -188,24 +201,57 @@ function itemAction(t){
 }
 
 /* 카테고리로 담기 */
+const POP = ['계란','대파','양파','두부','김치','돼지고기','우유','감자','애호박','당근','콩나물','팽이버섯','닭가슴살','고추장','다진마늘','간장','참치캔','햄','어묵','밥'];
+function popular(){
+  const cnt = {};
+  for (const l of log) if (l.t === 'add') cnt[l.n] = (cnt[l.n] || 0) + 1;
+  const mine = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  return [...new Set(mine.concat(POP))].slice(0, 10);
+}
+const inPantry = n => pantry.includes(n);
+const owned = (n, pan) => pan ? inPantry(n) : fridge.some(f => norm(f.n) === norm(n));
+function pickBtn(n, pan){
+  const has = owned(n, pan);
+  return `<button type="button" ${pan ? 'data-p' : 'data-pick'}="${esc(n)}" aria-pressed="${has}">${has ? '✓ ' : ''}${esc(n)}</button>`;
+}
+function rowBtn(e, i){
+  const pan = e ? e.pantry : false, n = e.n, has = owned(n, pan);
+  return `<li class="rk">${i != null ? `<span class="no">${i + 1}</span>` : ''}<span class="fi sm">${e.e}</span>
+    <span class="fn"><b>${esc(n)}</b><small>${esc(e.c)} · ${esc(e.g)}</small></span>
+    <button type="button" class="dam ${has ? 'on' : ''}" ${pan ? 'data-p' : 'data-pick'}="${esc(n)}" aria-pressed="${has}">${has ? (pan ? '있음' : '담음') : '담기'}</button></li>`;
+}
+let catQ = '';
+function catResults(){
+  const q = norm(catQ);
+  if (!q) return '';
+  const hits = FALL.filter(e => norm(e.n).includes(q)).sort((a, b) => (norm(a.n) === q ? -1 : 0) - (norm(b.n) === q ? -1 : 0) || a.n.length - b.n.length).slice(0, 40);
+  return hits.length ? `<ul class="rank">${hits.map(e => rowBtn(e)).join('')}</ul>`
+    : `<div class="empty">'${esc(catQ)}'은(는) 목록에 없어요.<br><button class="pbtn" type="button" data-pick="${esc(catQ.trim())}" style="margin-top:10px">그래도 '${esc(catQ.trim())}' 담기</button></div>`;
+}
 function openCats(k){
   if (!k){
-    openSheet('cats', '카테고리로 담기', '눌러서 냉장고에 바로 담아요', `
-      <h3>이번 주 인기 재료</h3><div class="pick">${QUICK.slice(0, 12).map(pickBtn).join('')}</div>
-      <h3>카테고리</h3><ul class="clist">${FC.map(c => `<li><button type="button" data-cat="${esc(c.k)}"><span class="fi">${c.e}</span><span class="fn"><b>${esc(c.k)}</b><small>재료 ${c.k === '양념·소스' ? PANTRY_NAMES.length : c.items.length}개</small></span><span class="go">›</span></button></li>`).join('')}</ul>`);
+    const pop = popular().map(n => foodInfo(n) || {n, c:'기타', g:'직접 입력', e:'🍽️', pantry:false});
+    openSheet('cats', '재료 담기', '찾거나 눌러서 냉장고에 바로 담아요', `
+      <div class="field csearch"><input id="cSearch" type="search" placeholder="재료 이름으로 찾기 (예: 적상추, 한우)" autocomplete="off" value="${esc(catQ)}" aria-label="재료 찾기"></div>
+      <div id="cRes">${catResults()}</div>
+      <div id="cHome" ${catQ ? 'hidden' : ''}>
+        <h3>카테고리</h3>
+        <div class="cgrid">${FC.map(c => `<button type="button" data-cat="${esc(c.k)}"><span class="ce">${c.e}</span><b>${esc(c.k)}</b></button>`).join('')}</div>
+        <h3>${log.some(l => l.t === 'add') ? '자주 담는 재료' : '인기 재료'}</h3>
+        <ul class="rank">${pop.map((e, i) => rowBtn(e, i)).join('')}</ul>
+      </div>`);
+    const inp = $('cSearch');
+    inp.oninput = () => { catQ = inp.value; $('cRes').innerHTML = catResults(); $('cHome').hidden = !!catQ.trim(); };
     return;
   }
-  const c = catOf(k);
-  const items = k === '양념·소스' ? PANTRY_NAMES : c.items;
-  openSheet('cat:' + k, `${c.e} ${esc(k)}`, k === '양념·소스' ? '가진 양념을 눌러 체크해요' : `기본 보관: ${c.loc}${c.d ? ` · 약 ${c.d}일` : ''}`,
-    `<div class="btns" style="margin:0 0 10px"><button class="gbtn" type="button" data-cat="">‹ 카테고리 목록</button></div><div class="pick">${items.map(n => k === '양념·소스'
-      ? `<button type="button" data-p="${esc(n)}" aria-pressed="${pantry.includes(n)}">${esc(n)}</button>` : pickBtn(n)).join('')}</div>`);
+  const c = catOf(k); if (!c){ openCats(); return; }
+  const total = c.groups.reduce((s, g) => s + g.list.length, 0);
+  openSheet('cat:' + k, `${c.e} ${esc(k)}`, c.pantry ? `가진 양념을 눌러 체크해요 · ${total}가지` : `${total}가지 · 기본 보관 ${c.loc}`,
+    `<div class="btns" style="margin:0 0 6px"><button class="gbtn" type="button" data-cat="">‹ 전체 카테고리</button></div>
+    <nav class="gjump">${c.groups.map((g, i) => `<a href="#" data-gj="g${i}">${g.e} ${esc(g.g)}</a>`).join('')}</nav>
+    ${c.groups.map((g, i) => `<section class="grp" id="g${i}"><h3>${g.e} ${esc(g.g)} <small>${g.list.length}</small></h3>
+      <div class="pick">${g.list.map(e => pickBtn(e.n, c.pantry)).join('')}</div></section>`).join('')}`);
 }
-function pickBtn(n){
-  const has = fridge.some(f => norm(f.n) === norm(n));
-  return `<button type="button" data-pick="${esc(n)}" aria-pressed="${has}">${has ? '✓ ' : '+ '}${esc(n)}</button>`;
-}
-
 /* 활동 기록 */
 const LOGT = {add:['담았어요','var(--acc)'], eat:['먹었어요','var(--leaf)'], toss:['버렸어요','var(--miss)'], move:['옮겼어요','#b7791f']};
 let logF = 'all';
@@ -646,7 +692,7 @@ function reopen(){
   if (!sheetKind) return;
   if (sheetKind === 'recipe' && openId){ const r = R.find(x => x.id === openId); if (r) openRecipe(r); }
   else if (sheetKind === 'item') openItem(itemId);
-  else if (sheetKind === 'cats') openCats();
+  else if (sheetKind === 'cats'){ if (catQ.trim() && $('cRes')) $('cRes').innerHTML = catResults(); else openCats(); }
   else if (sheetKind.startsWith('cat:')) openCats(sheetKind.slice(4));
   else if (sheetKind === 'log') openLog();
 }
@@ -667,13 +713,15 @@ $('fForm').addEventListener('submit', e => {
   toast(n ? `${n}가지 재료를 넣었어요` : '이미 있는 재료예요');
 });
 document.addEventListener('click', e => {
+  const gj = e.target.closest('[data-gj]');
+  if (gj){ e.preventDefault(); const el = $(gj.dataset.gj); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
   const t = e.target.closest('[data-q],[data-p],[data-id],[data-c],[data-close],[data-cx],[data-item],[data-loc],[data-iloc],[data-iq],[data-iexp],[data-ihow],[data-cat],[data-pick],[data-logf],[data-mday],[data-mdel],[data-mslot],[data-go]');
   if (!t) return;
   const ds = t.dataset;
   if (ds.iloc || ds.iq || ds.iexp != null || ds.ihow){ itemAction(t); return; }
   if (ds.item){ openItem(ds.item); return; }
   if (ds.loc){ loc = ds.loc; renderFridge(); return; }
-  if (ds.cat != null){ openCats(ds.cat || null); return; }
+  if (ds.cat != null){ if (!ds.cat) catQ = ''; openCats(ds.cat || null); return; }
   if (ds.pick){
     const f = fridge.find(x => norm(x.n) === norm(ds.pick));
     if (f){ fridge = fridge.filter(x => x !== f); store.set('fridge', fridge); renderAll(); toast(`${ds.pick} 뺐어요`); }

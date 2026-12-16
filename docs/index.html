@@ -198,6 +198,20 @@ ol.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-r
 .pick{display:flex;flex-wrap:wrap;gap:6px}
 .pick button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px}
 .pick button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.cgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--chip);border:0;border-radius:16px;padding:10px 4px;min-height:84px}
+.cgrid .ce{font-size:30px;line-height:1}.cgrid b{font-size:12.5px;font-weight:700;word-break:keep-all;text-align:center;line-height:1.25}
+.rank{list-style:none;padding:0;margin:0}
+.rk{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.rk .no{flex:none;width:22px;text-align:center;font-family:Jua;font-size:18px;color:var(--acc)}
+.fi.sm{width:40px;height:40px;font-size:22px;border-radius:12px}
+.rk .fn b{font-size:15px}
+.dam{flex:none;border:1.5px solid var(--acc);background:none;color:var(--acc);border-radius:999px;min-height:36px;padding:0 16px;font-weight:700;font-size:14px}
+.dam.on{background:var(--acc);color:#fff}
+.csearch{margin-bottom:6px}
+.gjump{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.gjump a{flex:none;background:var(--chip);color:var(--ink);text-decoration:none;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700}
+.grp{scroll-margin-top:90px}.grp h3 small{color:var(--sub);font-weight:500;font-size:13px}
 .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg3 button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:48px;font-weight:700}
 .seg3 button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -287,7 +301,7 @@ b.w{color:#d97706!important}b.r{color:var(--miss)!important}b.g{color:var(--leaf
    <button class="pbtn" type="submit">담기</button>
   </form>
   <div class="tools">
-   <button class="tool" type="button" id="catBtn"><b>카테고리로 담기</b><small>육류 · 채소 · 유제품 외</small></button>
+   <button class="tool" type="button" id="catBtn"><b>🔎 재료 찾아 담기</b><small>17개 카테고리 · 세부 재료 1,000여 가지</small></button>
    <button class="tool" type="button" id="logBtn"><b>최근 활동</b><small>담고 · 먹고 · 버린 기록</small></button>
   </div>
   <div class="loc" role="tablist" id="locSeg"></div>
