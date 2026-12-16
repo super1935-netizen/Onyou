@@ -809,9 +809,9 @@ renderAll(); showInstall(); loadWeather(false);
 setSaved(store.get('fridge', null) ? '이 기기에 자동 저장 중' : '');
 initCloud();
 /* ── 안드로이드 홈 화면 위젯 ── */
-const WCAT = {'한식':'🍲','양식':'🍝','일식':'🍣','중식':'🥟','분식':'🍢'};
-let wTimer = null;
-const hasWidget = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
+var WCAT = {'한식':'🍲','양식':'🍝','일식':'🍣','중식':'🥟','분식':'🍢'};
+var wTimer = null;
+function hasWidget(){ return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise); }
 function widgetPush(){
   if (!hasWidget()) return;
   clearTimeout(wTimer);
