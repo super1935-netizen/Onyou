@@ -35,6 +35,11 @@ export function migrate(data: Partial<GameState>): GameState {
     stats: { ...base.stats, ...data.stats },
     totals: { ...base.totals, ...data.totals },
     settings: { ...base.settings, ...data.settings },
+    minigames: {
+      shoot: { ...base.minigames.shoot, ...data.minigames?.shoot },
+      steal: { ...base.minigames.steal, ...data.minigames?.steal },
+      pass: { ...base.minigames.pass, ...data.minigames?.pass },
+    },
     history: data.history ?? [],
   };
   // if ((data.version ?? 0) < 2) { ... } 처럼 버전별 변환을 여기에 추가

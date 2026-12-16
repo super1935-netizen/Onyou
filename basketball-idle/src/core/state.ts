@@ -1,6 +1,14 @@
 import { STAT_IDS, type StatId } from '../data/stats';
+import type { MinigameId } from '../systems/minigame';
+import type { Grade } from '../systems/rhythm';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+
+export interface MinigameRecord {
+  best: Grade | null;
+  bestScore: number;
+  plays: number;
+}
 
 export interface MatchRecord {
   opponent: string;
@@ -31,7 +39,9 @@ export interface GameState {
   careerGold: number;
   totals: { taps: number; matches: number; wins: number; retirements: number };
   history: MatchRecord[];
-  settings: { sound: boolean; vibration: boolean };
+  minigames: Record<MinigameId, MinigameRecord>;
+  /** rhythmOffsetMs: 리듬 판정 보정 (+ 면 늦게 쳐도 인정) */
+  settings: { sound: boolean; vibration: boolean; rhythmOffsetMs: number };
   lastSaved: number;
 }
 
@@ -52,7 +62,12 @@ export function createInitialState(now = Date.now()): GameState {
     careerGold: 0,
     totals: { taps: 0, matches: 0, wins: 0, retirements: 0 },
     history: [],
-    settings: { sound: true, vibration: true },
+    minigames: {
+      shoot: { best: null, bestScore: 0, plays: 0 },
+      steal: { best: null, bestScore: 0, plays: 0 },
+      pass: { best: null, bestScore: 0, plays: 0 },
+    },
+    settings: { sound: true, vibration: true, rhythmOffsetMs: 0 },
     lastSaved: now,
   };
 }

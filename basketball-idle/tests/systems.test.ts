@@ -96,5 +96,8 @@ describe('save migration', () => {
     expect(m.stats.shooting).toBe(3);
     expect(m.stats.defense).toBe(1);
     expect(m.settings.sound).toBe(true);
+    expect(m.settings.rhythmOffsetMs).toBe(0);
+    expect(m.minigames.shoot.plays).toBe(0);
+    expect(m.version).toBe(2);
   });
 });

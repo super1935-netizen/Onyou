@@ -22,5 +22,6 @@ export function retire(s: GameState): GameState | null {
   next.legacy = s.legacy + gain;
   next.totals = { ...s.totals, retirements: s.totals.retirements + 1 };
   next.settings = { ...s.settings };
+  next.minigames = s.minigames;
   return next;
 }

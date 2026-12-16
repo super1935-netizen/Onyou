@@ -7,6 +7,9 @@ import { ads } from './services/ads';
 import { addGold, advanceTime, applyOffline, tapValue } from './systems/economy';
 import { MATCH_ENERGY_COST, playMatch } from './systems/match';
 import { retire } from './systems/prestige';
+import { betterGrade, minigameReward, type Difficulty, type MinigameDef } from './systems/minigame';
+import type { RhythmSession } from './systems/rhythm';
+import { openMinigame } from './minigames/runner';
 import { upgradeStat, upgradeStatMax } from './systems/training';
 import { AppUI } from './ui/app';
 import { modal, toast } from './ui/dom';
@@ -47,7 +50,7 @@ export class Game {
     // 너무 긴 공백(백그라운드 등)은 오프라인 보상 로직이 처리
     if (dt > 0 && dt < 5_000) advanceTime(this.state, dt);
 
-    if (this.state.autoMatch && this.state.energy >= MATCH_ENERGY_COST) this.match(true);
+    if (this.state.autoMatch && !this.overlayOpen && this.state.energy >= MATCH_ENERGY_COST) this.match(true);
     if (now - this.lastSave > AUTOSAVE_MS) this.saveNow();
     this.ui.update();
   }
@@ -73,6 +76,7 @@ export class Game {
   }
 
   tap(): number {
+    this.ui.shoot();
     const v = tapValue(this.state);
     addGold(this.state, v);
     this.state.totals.taps += 1;
@@ -99,6 +103,40 @@ export class Game {
       toast(`${r.win ? '🏆 승리' : '😢 패배'} ${r.myScore}:${r.oppScore}  🪙${formatNumber(r.reward)}`);
     }
     this.ui.update();
+  }
+
+  /** 에너지 사용 (음수면 환불). 부족하면 false */
+  spendEnergy(n: number): boolean {
+    if (n > 0 && this.state.energy < n) return false;
+    this.state.energy -= n;
+    this.ui.update();
+    return true;
+  }
+
+  openMinigame(def: MinigameDef): void {
+    openMinigame(this, def);
+  }
+
+  /** 미니게임 종료 → 보상 지급 및 기록 */
+  finishMinigame(def: MinigameDef, diff: Difficulty, s: RhythmSession): { levels: number; gold: number; newBest: boolean } {
+    const reward = minigameReward(this.state, s.grade, s.accuracy, diff);
+    this.state.stats[def.stat] += reward.levels;
+    addGold(this.state, reward.gold);
+    const rec = this.state.minigames[def.id];
+    const newBest = s.score > rec.bestScore;
+    rec.best = betterGrade(rec.best, s.grade);
+    rec.bestScore = Math.max(rec.bestScore, s.score);
+    rec.plays += 1;
+    this.saveNow();
+    this.ui.update();
+    return { ...reward, newBest };
+  }
+
+  /** 미니게임 화면이 열려 있는 동안 메인 코트 애니메이션 정지 + 자동 경기 일시정지 */
+  overlayOpen = false;
+  setOverlayOpen(open: boolean): void {
+    this.overlayOpen = open;
+    this.ui.setScenePaused(open);
   }
 
   retire(): void {
