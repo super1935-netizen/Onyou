@@ -21,7 +21,9 @@ service cloud.firestore {
     // 비밀번호(암호화된 값): 아무도 읽을 수 없음
     // 새 아이디 등록은 누구나, 비밀번호 변경은 관리자만
     match /secrets/{t} {
-      allow read, delete: if false;
+      allow read: if false;
+      // 선생님 아이디 삭제는 관리자만 (관리자·뷰어 아이디는 삭제 불가)
+      allow delete: if isAdmin() && t != 'admin' && t != 'viewer';
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['h'])
         && request.resource.data.h is string && request.resource.data.h.size() == 64;

@@ -111,6 +111,12 @@ main{padding:16px 12px 40px}
 .cl .meta b{color:var(--ink);font-weight:700}
 .cl .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .cl .acts .btn{height:44px;padding:0 10px;font-size:15px}
+.lnk{display:block;margin:12px auto 0;padding:6px 10px;color:var(--red);font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.btn.red{background:var(--red)}
+.delf{margin-top:12px;padding:14px;border-radius:14px;background:light-dark(#fdecec,#3a1c1f)}
+.delf p{line-height:1.6}
+.delf .d{margin:4px 0 0;color:var(--ink);opacity:.8}
+.delf .acts{margin-top:12px}
 .pwf{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .pwf .d{margin-bottom:8px}
 
@@ -312,7 +318,7 @@ async function enter(id,resuming){
     else await db.doc(`classes/${id}`).get();
   }catch(err){
     if(denied(err)){try{await db.doc(`members/${uid}`).delete()}catch{}
-      return showLogin(resuming?'비밀번호가 바뀌었어요. 새 비밀번호로 로그인해 주세요.':'')}
+      return showLogin(resuming?'비밀번호가 바뀌었거나 아이디가 삭제됐어요. 관리자에게 확인해 주세요.':'')}
   }
   show('app');$('rule').classList.toggle('hide',isAll&&!cid);
   if(isAll){
@@ -359,7 +365,7 @@ async function loadCounts(){
   }));
   if(!cid)renderAdmin();
 }
-let openPw=null;
+let openPw=null,openDel=null,deleting=null;
 function renderAdmin(){
   const ids=Object.keys(classes).filter(c=>c!==ADMIN_ID&&c!==VIEWER_ID).sort((a,b)=>classes[a].name.localeCompare(classes[b].name,'ko'));
   const total=ids.reduce((t,c)=>t+(counts[c]||0),0);
@@ -374,7 +380,12 @@ function renderAdmin(){
       <p class="meta">선생님 아이디 <b>${esc(c)}</b> · 학생 ${counts[c]??'…'}명</p>
       <div class="acts"${isViewer?' style="grid-template-columns:minmax(0,1fr)"':''}><button class="btn" data-open="${esc(c)}">기록 보기</button>
         ${isViewer?'':`<button class="btn sub" data-pwbtn="${esc(c)}">${openPw===c?'닫기':'비밀번호 변경'}</button>`}</div>
-      ${pwForm(c)}</div>`).join(''):'<div class="box"><p class="d" style="margin:0">아직 등록된 분반이 없어요. 선생님들이 등록하면 여기에 나타나요.</p></div>'}
+      ${pwForm(c)}
+      ${isAdmin?(openDel===c?`<div class="delf">
+        <p><b>${esc(c)}</b> 선생님 아이디를 삭제할까요?</p>
+        <p class="d">「${esc(classes[c].name)}」 반의 학생 ${counts[c]??0}명과 모든 달란트 기록이 함께 지워지고, 되돌릴 수 없어요.</p>
+        <div class="acts"><button class="btn sub" data-delbtn="${esc(c)}">취소</button><button class="btn red" data-delgo="${esc(c)}"${deleting?' disabled':''}>${deleting===c?'삭제 중…':'삭제하기'}</button></div></div>`
+        :`<button class="lnk" data-delbtn="${esc(c)}">선생님 아이디 삭제</button>`):''}</div>`).join(''):'<div class="box"><p class="d" style="margin:0">아직 등록된 분반이 없어요. 선생님들이 등록하면 여기에 나타나요.</p></div>'}
     ${isAdmin?`<p class="sec">계정 관리</p>
     <div class="cl"><h3>내 비밀번호</h3><p class="meta">관리자 아이디 <b>${esc(ADMIN_ID)}</b></p>
       <div class="acts" style="grid-template-columns:minmax(0,1fr)"><button class="btn sub" data-pwbtn="${esc(ADMIN_ID)}">${openPw===ADMIN_ID?'닫기':'비밀번호 변경'}</button></div>
@@ -386,8 +397,27 @@ function renderAdmin(){
 }
 $('adm').addEventListener('click',e=>{
   const o=e.target.closest('[data-open]');if(o)return openClass(o.dataset.open);
-  const p=e.target.closest('[data-pwbtn]');if(p){openPw=openPw===p.dataset.pwbtn?null:p.dataset.pwbtn;renderAdmin()}
+  const p=e.target.closest('[data-pwbtn]');if(p){openPw=openPw===p.dataset.pwbtn?null:p.dataset.pwbtn;openDel=null;renderAdmin()}
+  const d=e.target.closest('[data-delbtn]');if(d){openDel=openDel===d.dataset.delbtn?null:d.dataset.delbtn;openPw=null;renderAdmin()}
+  const g=e.target.closest('[data-delgo]');if(g&&!deleting)deleteTeacher(g.dataset.delgo);
 });
+// 선생님 아이디 삭제: 기록 → 학생 → 분반 → 아이디(비밀번호) 순서로 지움
+async function deleteTeacher(t){
+  if(!isAdmin||t===ADMIN_ID||t===VIEWER_ID)return;
+  deleting=t;renderAdmin();
+  try{
+    for(const sub of['weeks','students']){
+      const snap=await db.collection(`classes/${t}/${sub}`).get();
+      for(const d of snap.docs)await d.ref.delete();
+    }
+    await db.doc(`classes/${t}`).delete();
+    try{await db.doc(`secrets/${t}`).delete()}
+    catch(err){deleting=null;openDel=null;delete counts[t];renderAdmin();
+      return toast('기록은 지웠지만 아이디는 남았어요. Firebase 보안 규칙을 새로 붙여 넣어 주세요.')}
+    deleting=null;openDel=null;delete counts[t];renderAdmin();
+    toast(`${t} 선생님 아이디를 삭제했어요.`);
+  }catch(err){deleting=null;renderAdmin();toast('삭제하지 못했어요. 다시 해 주세요.')}
+}
 $('adm').addEventListener('submit',async e=>{
   e.preventDefault();
   const f=e.target,t=f.dataset.pw,pw=f.pw.value;
