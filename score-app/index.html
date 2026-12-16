@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>온유 악보 — 악보 보기 · 파트 연주 · NWC 변환</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">🎼 <b>온유 악보</b><span class="sub" id="score-title">악보를 열거나 직접 입력하세요</span></div>
+    <div class="actions">
+      <label class="btn primary" title="PDF, MusicXML(.musicxml/.xml/.mxl) 파일 열기">
+        📂 파일 열기
+        <input type="file" id="file-input" accept=".pdf,.musicxml,.xml,.mxl" hidden>
+      </label>
+      <button class="btn" id="btn-sample">예제 악보</button>
+      <button class="btn" id="btn-export-nwc" disabled title="NoteWorthy Composer 형식으로 저장">⬇ NWC로 저장</button>
+      <button class="btn" id="btn-export-xml" disabled title="MusicXML 형식으로 저장">⬇ MusicXML</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="score">악보</button>
+    <button class="tab" data-tab="edit">직접 입력 · 편집</button>
+    <button class="tab" data-tab="pdf">PDF 원본</button>
+    <button class="tab" data-tab="help">사용법</button>
+  </nav>
+
+  <main>
+    <!-- 악보 보기 -->
+    <section class="panel active" id="panel-score">
+      <div id="score-empty" class="empty">
+        <div class="big">🎵</div>
+        <p><b>악보 파일을 이 곳에 끌어다 놓거나</b> 위의 <b>파일 열기</b>를 누르세요.</p>
+        <p class="muted">MusicXML(.musicxml, .xml, .mxl) → 악보 표시 · 파트 연주 · NWC 변환<br>
+          PDF → 원본 보기 + 보면서 입력 (자동 인식은 사용법 참고)</p>
+        <button class="btn primary" id="btn-sample2">예제 악보 열어보기</button>
+      </div>
+      <div id="osmd" aria-label="악보"></div>
+    </section>
+
+    <!-- 직접 입력 -->
+    <section class="panel" id="panel-edit">
+      <div class="edit-layout">
+        <div class="edit-main">
+          <div class="edit-toolbar">
+            <button class="btn primary" id="btn-render">🎼 악보 그리기</button>
+            <button class="btn" id="btn-from-score" title="현재 열린 악보를 편집용 텍스트로 가져오기">현재 악보 가져오기</button>
+            <button class="btn" id="btn-template">빈 4성부(SATB) 틀</button>
+            <label class="chk"><input type="checkbox" id="chk-side-pdf"> PDF 옆에 보기</label>
+          </div>
+          <textarea id="editor" spellcheck="false" placeholder="여기에 악보를 입력하세요. 아래 표기법을 참고하세요."></textarea>
+          <div id="edit-errors" class="errors" hidden></div>
+          <details class="cheat" open>
+            <summary>입력 표기법</summary>
+            <table>
+              <tr><td><code>제목: 내 노래</code></td><td>제목 (작곡: / 빠르기: 90 / 박자: 3/4 / 조표: G, Bb, 2, -3, 라장조)</td></tr>
+              <tr><td><code>[소프라노] 높은음</code></td><td>파트 시작 · 음자리표: 높은음 / 낮은음 / 알토 / 테너(높은음 8vb)</td></tr>
+              <tr><td><code>C4/4</code></td><td>가운데 도(C4) 4분음표 · 길이: 1 2 4 8 16 32</td></tr>
+              <tr><td><code>F#5/8.</code> <code>Bb3/2</code></td><td>임시표 # b ## bb n(제자리) · <code>.</code> 점음표</td></tr>
+              <tr><td><code>E4</code></td><td>길이를 생략하면 앞 음표와 같은 길이</td></tr>
+              <tr><td><code>r/4</code></td><td>4분쉼표</td></tr>
+              <tr><td><code>(C4 E4 G4)/2</code></td><td>화음</td></tr>
+              <tr><td><code>G4/4~ G4/4</code></td><td>붙임줄(~)</td></tr>
+              <tr><td><code>C5/8t D5 E5</code></td><td>셋잇단음표(t)</td></tr>
+              <tr><td><code>|</code></td><td>마디선 · <code>//</code> 뒤는 메모</td></tr>
+            </table>
+            <p class="muted">조표에 따라 자동으로 올림/내림이 붙습니다. 예) 조표 G에서 <code>F4</code> = 파#.</p>
+          </details>
+        </div>
+        <div class="edit-side" id="edit-side" hidden>
+          <div class="pdf-mini-bar">
+            <button class="btn sm" id="side-prev">◀</button>
+            <span id="side-page">-</span>
+            <button class="btn sm" id="side-next">▶</button>
+            <button class="btn sm" id="side-zoom-out">－</button>
+            <button class="btn sm" id="side-zoom-in">＋</button>
+          </div>
+          <div class="side-canvas-wrap"><canvas id="side-canvas"></canvas><p class="muted" id="side-empty">PDF 파일을 열면 여기에 표시됩니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PDF -->
+    <section class="panel" id="panel-pdf">
+      <div class="pdf-toolbar">
+        <span id="pdf-name" class="muted">PDF가 열려 있지 않습니다.</span>
+        <span class="spacer"></span>
+        <button class="btn sm" id="pdf-zoom-out">－</button>
+        <span id="pdf-zoom">100%</span>
+        <button class="btn sm" id="pdf-zoom-in">＋</button>
+        <button class="btn sm" id="pdf-to-edit">보면서 입력하기 →</button>
+      </div>
+      <div class="notice">
+        <b>PDF → 음표 자동 인식 안내</b><br>
+        PDF는 음표 데이터가 아닌 <i>그림</i>이라서, 음표로 바꾸려면 악보 인식(OMR) 과정이 필요합니다.
+        무료 프로그램 <b>Audiveris</b>(또는 MuseScore 4의 PDF 가져오기, PlayScore 등)로 PDF를 열어
+        <b>MusicXML(.mxl)로 내보낸 뒤</b> 이 앱에서 열면 → 파트 연주 · <b>NWC 변환</b>이 됩니다.
+        인식이 어려운 악보는 <b>직접 입력</b> 탭에서 PDF를 옆에 띄워 놓고 입력할 수 있습니다.
+      </div>
+      <div id="pdf-pages"></div>
+    </section>
+
+    <!-- 도움말 -->
+    <section class="panel" id="panel-help">
+      <div class="help">
+        <h2>사용법</h2>
+        <ol>
+          <li><b>악보 열기</b> — MusicXML(.musicxml / .xml / .mxl) 파일을 열면 악보가 그려지고 바로 연주할 수 있습니다.</li>
+          <li><b>PDF 악보</b> — PDF를 열면 원본을 볼 수 있습니다. 음표로 바꾸려면:
+            <ul>
+              <li>Audiveris(무료) 등 악보 인식 프로그램으로 PDF → MusicXML 변환 후 열기, 또는</li>
+              <li><b>직접 입력</b> 탭에서 “PDF 옆에 보기”를 켜고 보면서 입력 → <b>악보 그리기</b></li>
+            </ul>
+          </li>
+          <li><b>파트 연주</b> — 아래 연주 막대의 <b>🎚 파트</b>를 눌러 파트별로
+            <ul>
+              <li><b>연습</b>: 내 파트만 크게, 나머지는 작게 (합창 파트 연습용)</li>
+              <li><b>솔로 / 음소거 / 음량 / 음색</b> 조절</li>
+            </ul>
+          </li>
+          <li><b>빠르기 · 구간 반복 · 메트로놈 · 예비박</b> — 연주 막대에서 설정합니다. 악보의 마디를 클릭하면 그 위치부터 연주합니다.</li>
+          <li><b>NWC로 저장</b> — NoteWorthy Composer 텍스트 형식(<code>.nwctxt</code>)으로 저장됩니다.
+            NoteWorthy Composer 2에서 열고 <i>다른 이름으로 저장</i>하면 <code>.nwc</code> 파일이 됩니다.</li>
+        </ol>
+        <h3>참고</h3>
+        <ul class="muted">
+          <li>도돌이표·D.S.·Coda는 연주 시 펼치지 않고 적힌 순서대로 연주합니다.</li>
+          <li>한 보표에 성부가 여러 개(예: 피아노 오른손 2성부)면 NWC에서 별도 보표로 나뉩니다.</li>
+          <li>꾸밈음, 가사, 셈여림은 아직 NWC 변환에 포함되지 않습니다.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- 파트 믹서 -->
+  <div id="mixer" class="mixer" hidden>
+    <div class="mixer-head">
+      <b>파트 설정</b>
+      <label class="others">다른 파트 음량(연습 모드)
+        <input type="range" id="others-level" min="0" max="100" value="25">
+      </label>
+      <button class="btn sm" id="btn-mixer-close">닫기</button>
+    </div>
+    <div id="mixer-rows"></div>
+  </div>
+
+  <!-- 연주 막대 -->
+  <footer class="player" id="player">
+    <div class="row">
+      <button class="btn round" id="btn-play" disabled title="재생 (스페이스바)">▶</button>
+      <button class="btn round" id="btn-stop" disabled title="처음으로">■</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" disabled>
+      <span class="pos" id="pos">마디 - / -</span>
+    </div>
+    <div class="row small">
+      <button class="btn sm" id="btn-mixer" disabled>🎚 파트</button>
+      <label>빠르기 <input type="range" id="speed" min="40" max="160" value="100"> <span id="speed-val">100%</span> <span id="bpm-val" class="muted"></span></label>
+      <label class="chk"><input type="checkbox" id="chk-metro"> 메트로놈</label>
+      <label class="chk"><input type="checkbox" id="chk-countin"> 예비박</label>
+      <label class="chk"><input type="checkbox" id="chk-loop"> 구간반복</label>
+      <input type="number" id="loop-from" min="1" value="1" class="num"> ~ <input type="number" id="loop-to" min="1" value="4" class="num"> 마디
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="drop-overlay" hidden>여기에 놓으면 파일을 엽니다</div>
+</div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/opensheetmusicdisplay.min.js"></script>
+<script src="js/model.js"></script>
+<script src="js/nwc.js"></script>
+<script src="js/player.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
