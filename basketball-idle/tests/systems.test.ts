@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState } from '../src/core/state';
+import { createInitialState, SAVE_VERSION } from '../src/core/state';
 import { formatNumber } from '../src/core/format';
 import { migrate } from '../src/core/save';
 import { LEAGUES } from '../src/data/leagues';
@@ -98,6 +98,6 @@ describe('save migration', () => {
     expect(m.settings.sound).toBe(true);
     expect(m.settings.rhythmOffsetMs).toBe(0);
     expect(m.minigames.shoot.plays).toBe(0);
-    expect(m.version).toBe(2);
+    expect(m.version).toBe(SAVE_VERSION);
   });
 });

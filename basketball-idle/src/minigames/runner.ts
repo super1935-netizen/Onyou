@@ -265,6 +265,20 @@ function showResult(
 ): void {
   const stat = getStat(def.stat);
   const g = s.grade;
+  const rewardLine = h('div', { textContent: res.levels > 0 ? `${stat.icon} ${stat.name} +${res.levels} 레벨` : `${stat.icon} ${stat.name} 레벨업 실패 (B등급 이상 필요)` });
+  const goldLine = h('div', { textContent: `🪙 +${fmt(res.gold)}` });
+  const doubleBtn = h('button.btn.ad', {
+    textContent: `${game.state.purchases.removeAds ? '🎁' : '📺'} 광고 보고 보상 2배`,
+    onclick: async () => {
+      doubleBtn.disabled = true;
+      if (await game.watchAd('minigame_double')) {
+        game.applyMinigameReward(def, res);
+        rewardLine.textContent = res.levels > 0 ? `${stat.icon} ${stat.name} +${res.levels * 2} 레벨 (2배!)` : rewardLine.textContent;
+        goldLine.textContent = `🪙 +${fmt(res.gold * 2)} (2배!)`;
+        doubleBtn.remove();
+      } else doubleBtn.disabled = false;
+    },
+  });
   const again = h('button.btn.primary.big', { textContent: `다시 하기 (🔋${MINIGAME_ENERGY_COST})`, onclick: () => showIntro(game, def, overlay, close) });
   overlay.replaceChildren(
     h('div.mg-intro.mg-result', {}, [
@@ -289,9 +303,10 @@ function showResult(
       ]),
       h('div.card.reward', {}, [
         h('div.title', { textContent: '훈련 보상' }),
-        h('div', { textContent: res.levels > 0 ? `${stat.icon} ${stat.name} +${res.levels} 레벨` : `${stat.icon} ${stat.name} 레벨업 실패 (B등급 이상 필요)` }),
-        h('div', { textContent: `🪙 +${fmt(res.gold)}` }),
+        rewardLine,
+        goldLine,
       ]),
+      ...(res.gold > 0 && game.adsLeft('minigame_double') > 0 ? [doubleBtn] : []),
       again,
       h('button.btn', { textContent: '나가기', onclick: close }),
     ]),

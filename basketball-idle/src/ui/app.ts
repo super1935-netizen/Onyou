@@ -5,16 +5,20 @@ import { STATS } from '../data/stats';
 import { incomePerSecond, maxEnergy, energyRegenMs, playerPower, tapValue, upgradeCost } from '../systems/economy';
 import { MATCH_ENERGY_COST, opponentPower, winProbability } from '../systems/match';
 import { canRetire, legacyGain, RETIRE_MIN_LEAGUE } from '../systems/prestige';
-import { floatText, h, modal } from './dom';
+import { floatText, h, modal, toast } from './dom';
 import { CourtScene } from '../render/court';
 import { playerLook } from '../render/player';
 import { fitCanvas } from '../render/util';
 import { DIFFICULTIES, MINIGAMES, MINIGAME_ENERGY_COST } from '../systems/minigame';
+import { PRODUCTS, isOwned, productDesc } from '../systems/shop';
+import { AD_DAILY_LIMIT, ENERGY_AD_AMOUNT, GOLD_BONUS_MINUTES, adRemaining } from '../systems/adRewards';
+import { addGold } from '../systems/economy';
 
-type TabId = 'train' | 'match' | 'career' | 'settings';
+type TabId = 'train' | 'match' | 'shop' | 'career' | 'settings';
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'train', label: '훈련', icon: '🏋️' },
   { id: 'match', label: '경기', icon: '🏟️' },
+  { id: 'shop', label: '상점', icon: '🛒' },
   { id: 'career', label: '커리어', icon: '🏆' },
   { id: 'settings', label: '설정', icon: '⚙️' },
 ];
@@ -119,12 +123,14 @@ export class AppUI {
     this.tab = id;
     this.updaters = [];
     this.root.querySelectorAll<HTMLElement>('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
-    const view = { train: () => this.trainView(), match: () => this.matchView(), career: () => this.careerView(), settings: () => this.settingsView() }[id]();
+    const view = { train: () => this.trainView(), match: () => this.matchView(), shop: () => this.shopView(), career: () => this.careerView(), settings: () => this.settingsView() }[id]();
     this.content.replaceChildren(view);
     this.update();
   }
 
-  update(): void {
+  /** rebuild=true: 구매 등으로 상점 구성이 바뀌었을 때 현재 탭을 다시 그림 */
+  update(rebuild = false): void {
+    if (rebuild && this.tab === 'shop') return this.switchTab('shop');
     this.headerUpdate();
     for (const u of this.updaters) u();
   }
@@ -190,6 +196,10 @@ export class AppUI {
     const playBtn = h('button.btn.primary.big', { onclick: () => this.game.match() });
     const auto = h('input', { type: 'checkbox', onchange: (e: Event) => (s().autoMatch = (e.target as HTMLInputElement).checked) });
     const history = h('div.list');
+    const energyAd = this.adButton('energy_refill', `에너지 +${ENERGY_AD_AMOUNT}`, () => {
+      this.game.state.energy += ENERGY_AD_AMOUNT;
+      return `🔋 +${ENERGY_AD_AMOUNT} 충전!`;
+    });
 
     let lastHistoryLen = -1;
     let lastHistoryTop = 0;
@@ -230,9 +240,82 @@ export class AppUI {
       h('div.card', {}, [opp, odds, progress, progressText]),
       energy,
       playBtn,
+      energyAd,
       h('label.toggle', {}, [auto, ' 에너지가 차면 자동 경기']),
       h('h3', { textContent: '최근 경기' }),
       history,
+    ]);
+  }
+
+  /** 보상형 광고 버튼 (남은 횟수 표시 · 광고 제거 구매 시 즉시 지급) */
+  private adButton(placement: Parameters<Game['watchAd']>[0], label: string, reward: () => string): HTMLButtonElement {
+    const btn = h('button.btn.ad', {
+      onclick: async () => {
+        btn.disabled = true;
+        if (await this.game.watchAd(placement)) {
+          toast(reward());
+          this.game.saveNow();
+        }
+        this.update();
+      },
+    });
+    this.updaters.push(() => {
+      const left = adRemaining(this.game.state, placement);
+      const free = this.game.state.purchases.removeAds;
+      btn.textContent = `${free ? '🎁' : '📺'} ${label} (오늘 ${left}/${AD_DAILY_LIMIT[placement]})`;
+      btn.disabled = left <= 0;
+    });
+    return btn;
+  }
+
+  // ---------------- 상점 ----------------
+  private shopView(): HTMLElement {
+    const st = this.game.state;
+    const goldBonus = () => Math.max(100, Math.floor(incomePerSecond(this.game.state) * 60 * GOLD_BONUS_MINUTES));
+    const goldAd = this.adButton('gold_bonus', `골드 보너스`, () => {
+      const g = goldBonus();
+      addGold(this.game.state, g);
+      return `🪙 +${fmt(g)} 획득!`;
+    });
+    const goldAdDesc = h('div.desc');
+    this.updaters.push(() => (goldAdDesc.textContent = `방치 수익 ${GOLD_BONUS_MINUTES}분 분량 (지금 기준 🪙${fmt(goldBonus())})`));
+    const energyAd = this.adButton('energy_refill', `에너지 +${ENERGY_AD_AMOUNT}`, () => {
+      this.game.state.energy += ENERGY_AD_AMOUNT;
+      return `🔋 +${ENERGY_AD_AMOUNT} 충전!`;
+    });
+
+    const productCard = (id: (typeof PRODUCTS)[number]['id']) => {
+      const def = PRODUCTS.find((p) => p.id === id)!;
+      const owned = isOwned(st, id);
+      const desc = h('div.desc');
+      this.updaters.push(() => (desc.textContent = productDesc(this.game.state, id)));
+      const buy = h('button.btn.primary.buy', {
+        textContent: owned ? '보유 중' : this.game.priceOf(id),
+        disabled: owned,
+        onclick: async () => {
+          buy.disabled = true;
+          await this.game.buy(id);
+          buy.disabled = isOwned(this.game.state, id);
+        },
+      });
+      return h(`div.card.row.product${owned ? '.owned' : ''}`, {}, [
+        h('div.product-icon', { textContent: def.icon }),
+        h('div.grow', {}, [h('div.title', {}, [def.name, ...(def.badge && !owned ? [h('span.badge', { textContent: def.badge })] : [])]), desc]),
+        buy,
+      ]);
+    };
+
+    const dev = this.game.billing.kind === 'dev' || this.game.ads.kind === 'dev';
+    return h('section', {}, [
+      ...(dev ? [h('div.dev-banner', { textContent: '🧪 개발 모드: 광고·결제가 가짜로 동작합니다 (실제 돈 안 나감)' })] : []),
+      h('h3', { textContent: '무료 보상 (광고)' }),
+      h('div.card', {}, [goldAdDesc, goldAd, energyAd]),
+      h('h3', { textContent: '패키지 · 영구 상품' }),
+      h('div.list', {}, PRODUCTS.filter((p) => p.kind === 'permanent').map((p) => productCard(p.id))),
+      h('h3', { textContent: '골드 · 에너지' }),
+      h('div.list', {}, PRODUCTS.filter((p) => p.kind === 'consumable').map((p) => productCard(p.id))),
+      h('button.btn', { textContent: '🔄 구매 복원', onclick: () => void this.game.restorePurchases(false) }),
+      h('div.desc.center', { textContent: '결제는 Google Play를 통해 안전하게 처리됩니다. 영구 상품은 같은 Google 계정으로 재설치하면 복원됩니다.' }),
     ]);
   }
 
@@ -316,6 +399,9 @@ export class AppUI {
         offset,
         h('div.desc', { textContent: '탭이 자꾸 늦게(SLOW) 판정되면 + 쪽으로, 빠르면 - 쪽으로 옮기세요. 블루투스 이어폰은 보통 +.' }),
       ]),
+      ...(this.game.ads.privacyOptionsRequired
+        ? [h('button.btn', { textContent: '🔒 광고 개인정보 설정', onclick: () => void this.game.ads.showPrivacyOptions() })]
+        : []),
       h('button.btn', { textContent: '💾 지금 저장', onclick: () => this.game.saveNow(true) }),
       h('button.btn.danger', {
         textContent: '데이터 초기화',

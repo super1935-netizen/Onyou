@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">방치형 농구선수 키우기</string>
+    <string name="title_activity_main">방치형 농구선수 키우기</string>
+    <string name="package_name">com.example.basketballidle</string>
+    <string name="custom_url_scheme">com.example.basketballidle</string>
+    <!-- TODO 출시 전: AdMob 콘솔의 내 앱 ID (ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY) 로 교체 -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

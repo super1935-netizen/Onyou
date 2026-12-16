@@ -2,7 +2,7 @@ import { STAT_IDS, type StatId } from '../data/stats';
 import { MINIGAME_IDS, type MinigameId } from '../systems/minigame';
 import type { Grade } from '../systems/rhythm';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface MinigameRecord {
   best: Grade | null;
@@ -40,6 +40,10 @@ export interface GameState {
   totals: { taps: number; matches: number; wins: number; retirements: number };
   history: MatchRecord[];
   minigames: Record<MinigameId, MinigameRecord>;
+  /** 인앱 구매 상태. tokens: 이미 지급한 결제 토큰 (중복 지급 방지) */
+  purchases: { removeAds: boolean; incomeBoost: boolean; starterPack: boolean; tokens: string[] };
+  /** 보상형 광고 일일 시청 횟수 */
+  adDaily: { day: string; counts: Partial<Record<string, number>> };
   /** rhythmOffsetMs: 리듬 판정 보정 (+ 면 늦게 쳐도 인정) */
   settings: { sound: boolean; vibration: boolean; rhythmOffsetMs: number };
   lastSaved: number;
@@ -63,6 +67,8 @@ export function createInitialState(now = Date.now()): GameState {
     totals: { taps: 0, matches: 0, wins: 0, retirements: 0 },
     history: [],
     minigames: Object.fromEntries(MINIGAME_IDS.map((id) => [id, { best: null, bestScore: 0, plays: 0 }])) as Record<MinigameId, MinigameRecord>,
+    purchases: { removeAds: false, incomeBoost: false, starterPack: false, tokens: [] },
+    adDaily: { day: '', counts: {} },
     settings: { sound: true, vibration: true, rhythmOffsetMs: 0 },
     lastSaved: now,
   };

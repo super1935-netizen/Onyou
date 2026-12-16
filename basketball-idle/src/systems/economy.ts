@@ -1,6 +1,7 @@
 import type { GameState } from '../core/state';
 import { LEAGUES } from '../data/leagues';
 import { STATS, type StatId } from '../data/stats';
+import { purchaseIncomeMultiplier } from './shop';
 
 /** 오프라인 보상 최대 시간 */
 export const OFFLINE_CAP_MS = 8 * 60 * 60 * 1000;
@@ -40,12 +41,12 @@ export function upgradeCost(statId: StatId, level: number): number {
 /** 초당 방치 수익 (개인 훈련 + 스폰서) */
 export function incomePerSecond(s: GameState): number {
   const league = LEAGUES[s.league];
-  return 0.5 * playerPower(s) * league.incomeMult * (1 + s.fame * 0.01);
+  return 0.5 * playerPower(s) * league.incomeMult * (1 + s.fame * 0.01) * purchaseIncomeMultiplier(s);
 }
 
 /** 화면 탭(슈팅 연습) 1회 수익 */
 export function tapValue(s: GameState): number {
-  return (1 + s.stats.shooting * 0.5) * LEAGUES[s.league].incomeMult * legacyMultiplier(s);
+  return (1 + s.stats.shooting * 0.5) * LEAGUES[s.league].incomeMult * legacyMultiplier(s) * purchaseIncomeMultiplier(s);
 }
 
 export function maxEnergy(s: GameState): number {
