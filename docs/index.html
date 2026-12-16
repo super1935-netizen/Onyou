@@ -59,6 +59,19 @@ main section.on{display:block}
 .saved::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--leaf)}
 .saved.ing::before{background:var(--acc)}
 .saved:empty{display:none}
+.family{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:60px}
+.family b{display:block;font-size:15px}
+.family small{display:block;font-size:12px;color:var(--sub);margin-top:1px}
+.family>span:nth-child(2){flex:1}
+.family .go{font-size:22px;color:var(--sub)}
+.family .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--line)}
+.family.on{border-color:var(--leaf)}
+.family.on .dot{background:var(--leaf);box-shadow:0 0 0 4px light-dark(#d7f2e8,#173a2f)}
+.family.err .dot{background:var(--miss)}
+.code{font-family:Orbitron,monospace;font-size:26px;letter-spacing:2px;text-align:center;background:#0d1b27;color:#6fdcff;border-radius:14px;padding:16px;margin:8px 0 12px;text-shadow:0 0 10px rgba(80,200,255,.5);user-select:all}
+.fam p{font-size:14px;color:var(--sub);margin:6px 0}
+.fam .warn{font-size:13px;color:var(--miss)}
+.fam .field input{text-transform:uppercase}
 .note{color:var(--sub);font-size:13px;margin:6px 0 0}
 .field{display:flex;gap:8px}
 .field input{flex:1;font-size:16px;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;min-height:50px}
@@ -182,6 +195,7 @@ ol.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-r
  <!-- 냉장고 -->
  <section id="fridge">
   <div id="installBox"></div>
+  <button class="family" type="button" id="famBtn"><span class="dot" id="famDot"></span><span><b id="famTitle">가족과 함께 쓰기</b><small id="famSub">배우자와 냉장고·장보기 목록을 실시간으로 공유해요</small></span><span class="go" aria-hidden="true">›</span></button>
   <div class="h2row"><h2>내 냉장고</h2><span class="n" id="fCount"></span><span class="saved" id="saved" aria-live="polite"></span></div>
   <form class="field" id="fForm" autocomplete="off">
    <input id="fInput" placeholder="예) 계란, 김치, 양파, 두부" aria-label="냉장고 재료 입력" enterkeyhint="done">

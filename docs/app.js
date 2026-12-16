@@ -10,7 +10,7 @@ const QUICK = ['계란','김치','양파','대파','두부','감자','당근','�
 /* ── 저장 ── */
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('fr_'+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem('fr_'+k, JSON.stringify(v)); }catch(e){} if (SYNC.includes(k)) autosave(); }
+  set(k, v){ try{ localStorage.setItem('fr_'+k, JSON.stringify(v)); }catch(e){} if (SYNC.includes(k)) autosave(k); }
 };
 const SYNC = ['fridge','pantry','cart','cat'];
 let fridge = store.get('fridge', ['계란','김치','양파','대파','두부','밥']);
@@ -198,6 +198,7 @@ function doSearch(q, autoOpen){
 /* ── 상세 ── */
 let openId = null;
 function openRecipe(r){
+  famOpen = false;
   openId = r.id;
   const a = analyze(r);
   const li = x => `<li class="${x.ok ? '' : 'no'}"><span class="ic" aria-hidden="true">${x.ok ? '✓' : '!'}</span><span class="nm">${esc(x.n)}</span><span class="q">${esc(x.q)}</span><span class="sr-only" style="position:absolute;left:-9999px">${x.ok ? '있음' : '없음'}</span></li>`;
@@ -229,7 +230,7 @@ function openRecipe(r){
     toast(n ? `${n}가지를 장보기에 담았어요` : '이미 장보기에 있어요');
   };
 }
-function closeSheet(){ $('sheet').classList.remove('on'); document.body.style.overflow = ''; openId = null; }
+function closeSheet(){ famOpen = false; $('sheet').classList.remove('on'); document.body.style.overflow = ''; openId = null; }
 
 /* ── 장보기 ── */
 function renderCart(){
@@ -246,7 +247,8 @@ function renderCart(){
 let cloud = null, cloudReady = false, saveTimer = null;
 const hhmm = () => new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
 function setSaved(txt, busy){ const el = $('saved'); el.textContent = txt; el.classList.toggle('ing', !!busy); }
-function autosave(){
+function autosave(k){
+  if (k && house && k !== 'cat') famPush(k);
   setSaved('저장 중…', true);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
@@ -280,6 +282,141 @@ async function initCloud(){
     }
     cloudReady = true;
   }catch(e){ cloud = null; }
+}
+
+/* ── 가족 공유 (Firebase) ── */
+const FIREBASE = {
+  apiKey: 'AIzaSyCWFqBFvtHwwTbKWxoUuQXha0EWoJ73uLI',
+  authDomain: 'myrecipe-15677.firebaseapp.com',
+  projectId: 'myrecipe-15677',
+  storageBucket: 'myrecipe-15677.firebasestorage.app',
+  messagingSenderId: '515984221580',
+  appId: '1:515984221580:web:434aa4515e0c4e5db662a9'
+};
+const FAM_KEYS = ['fridge','pantry','cart'];
+let house = store.get('house', null), famRef = null, famUnsub = null, famState = 'off', famErr = '';
+let famDirty = new Set(), famTimer = null, fbLoading = null, fdb = null;
+function loadFB(){
+  if (window.FB) return Promise.resolve();
+  return fbLoading || (fbLoading = new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'firebase.js';
+    sc.onload = ok; sc.onerror = () => { fbLoading = null; no(new Error('load')); };
+    document.head.appendChild(sc);
+  }));
+}
+function newCode(){
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(8));
+  const c = [...r].map(x => A[x % A.length]).join('');
+  return `FR-${c.slice(0,4)}-${c.slice(4)}`;
+}
+const cleanCode = v => String(v).toUpperCase().replace(/\s+/g, '');
+function famMsg(e){
+  const c = e && e.code || '';
+  if (c.includes('permission')) return 'Firebase 보안 규칙이 아직 설정되지 않았어요';
+  if (c.includes('not-found') || String(e && e.message).includes('not found')) return 'Firebase 데이터베이스가 아직 없어요';
+  if (e && e.message === 'nocode') return '그 코드를 찾을 수 없어요. 다시 확인해 주세요';
+  if (e && e.message === 'load') return '인터넷 연결을 확인해 주세요';
+  return '연결하지 못했어요. 잠시 후 다시 시도해 주세요';
+}
+function applyRemote(d){
+  if (Array.isArray(d.fridge)) fridge = d.fridge.map(String);
+  if (Array.isArray(d.pantry)) pantry = d.pantry.map(String);
+  if (Array.isArray(d.cart)) cart = d.cart.map(c => ({n:String(c.n), r:String(c.r || ''), d:!!c.d}));
+  for (const k of FAM_KEYS) try{ localStorage.setItem('fr_'+k, JSON.stringify({fridge, pantry, cart}[k])); }catch(e){}
+  renderAll();
+}
+async function famConnect(code, mode){
+  famState = 'connecting'; famErr = ''; renderFam();
+  try{
+    await loadFB();
+    if (!fdb){
+      const app = FB.initializeApp(FIREBASE);
+      fdb = FB.initializeFirestore(app, {experimentalAutoDetectLongPolling: true});
+    }
+    const ref = FB.doc(fdb, 'households', code);
+    const timeout = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 12000))]);
+    if (mode === 'create') await timeout(FB.setDoc(ref, {fridge, pantry, cart, at: Date.now()}));
+    else {
+      const snap = await timeout(FB.getDoc(ref));
+      if (!snap.exists()){ if (mode === 'join') throw new Error('nocode'); }
+      else applyRemote(snap.data());
+    }
+    if (famUnsub) famUnsub();
+    famRef = ref; house = code; store.set('house', code);
+    famUnsub = FB.onSnapshot(ref, snap => {
+      if (snap.metadata.hasPendingWrites || !snap.exists()) return;
+      applyRemote(snap.data());
+      setSaved(`가족과 동기화됨 ${hhmm()}`);
+    }, e => { famState = 'error'; famErr = famMsg(e); renderFam(); });
+    famState = 'on'; renderFam();
+    setSaved(`가족과 동기화됨 ${hhmm()}`);
+    return true;
+  }catch(e){
+    famState = house ? 'error' : 'off'; famErr = famMsg(e); renderFam();
+    return false;
+  }
+}
+function famPush(k){
+  famDirty.add(k);
+  clearTimeout(famTimer);
+  famTimer = setTimeout(async () => {
+    if (!famRef || famState !== 'on') return;
+    const up = {at: Date.now()};
+    for (const key of famDirty) up[key] = {fridge, pantry, cart}[key];
+    famDirty = new Set();
+    try{ await FB.updateDoc(famRef, up); setSaved(`가족과 동기화됨 ${hhmm()}`); }
+    catch(e){ famState = 'error'; famErr = famMsg(e); renderFam(); }
+  }, 500);
+}
+function famLeave(){
+  if (famUnsub) famUnsub();
+  famUnsub = null; famRef = null; house = null; famState = 'off';
+  try{ localStorage.removeItem('fr_house'); }catch(e){}
+  renderFam();
+}
+function renderFam(){
+  const b = $('famBtn');
+  b.classList.toggle('on', famState === 'on'); b.classList.toggle('err', famState === 'error');
+  $('famTitle').textContent = famState === 'on' ? `가족 공유 중 · ${house}` : famState === 'connecting' ? '가족 공유 연결 중…' : famState === 'error' ? '가족 공유 연결 문제' : '가족과 함께 쓰기';
+  $('famSub').textContent = famState === 'on' ? '냉장고·양념·장보기 목록이 실시간으로 같이 바뀌어요' : famState === 'error' ? famErr : '배우자와 냉장고·장보기 목록을 실시간으로 공유해요';
+  if (famOpen) openFam();
+}
+let famOpen = false;
+function openFam(){
+  famOpen = true; openId = null;
+  let body;
+  if (house && famState !== 'off'){
+    body = `<p>이 코드를 배우자 휴대폰의 이 앱에서 입력하면 같은 냉장고를 함께 써요.</p>
+      <div class="code">${esc(house)}</div>
+      <div class="btns"><button class="pbtn" type="button" id="famShare">코드 보내기</button><button class="gbtn" type="button" id="famCopy">코드 복사</button></div>
+      <p style="margin-top:16px">상태: <b style="color:${famState === 'on' ? 'var(--leaf)' : 'var(--miss)'}">${famState === 'on' ? '실시간 공유 중' : famState === 'connecting' ? '연결 중…' : esc(famErr)}</b></p>
+      ${famState === 'error' ? '<div class="btns"><button class="gbtn" type="button" id="famRetry">다시 연결</button></div>' : ''}
+      <h3>공유 끊기</h3><p>끊어도 이 휴대폰의 목록은 그대로 남아요.</p>
+      <div class="btns"><button class="gbtn" type="button" id="famLeave">이 휴대폰 공유 끊기</button></div>`;
+  } else {
+    body = `<p>한 사람이 <b>우리집 코드</b>를 만들고, 다른 사람이 그 코드를 입력하면 연결돼요. 냉장고 재료, 양념 선반, 장보기 목록이 두 휴대폰에서 똑같이 보여요.</p>
+      <h3>처음 시작하는 사람</h3>
+      <p>지금 이 휴대폰의 냉장고 목록으로 우리집을 만들어요.</p>
+      <div class="btns"><button class="pbtn" type="button" id="famCreate">우리집 코드 만들기</button></div>
+      <h3>코드를 받은 사람</h3>
+      <form class="field" id="famJoin" autocomplete="off"><input id="famCode" placeholder="FR-XXXX-XXXX" aria-label="우리집 코드" autocapitalize="characters"><button class="pbtn" type="submit">참여</button></form>
+      <p class="warn">참여하면 이 휴대폰의 냉장고·장보기 목록이 우리집 목록으로 바뀌어요.</p>
+      ${famErr ? `<p class="warn" style="font-weight:700">${esc(famErr)}</p>` : ''}`;
+  }
+  $('dBox').innerHTML = `<div class="hd"><div><h2 id="dTitle">가족과 함께 쓰기</h2><div class="meta">우리집 코드로 데이터 공유</div></div><button class="ibtn" type="button" data-close aria-label="닫기">닫기</button></div><div class="in fam">${body}</div>`;
+  $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
+  const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
+  on('famCreate', () => famConnect(newCode(), 'create').then(ok => ok && toast('우리집 코드를 만들었어요')));
+  on('famRetry', () => famConnect(house, 'resume'));
+  on('famLeave', () => { famLeave(); toast('공유를 끊었어요'); });
+  on('famCopy', async () => { try{ await navigator.clipboard.writeText(house); toast('코드를 복사했어요'); }catch(e){ toast(house); } });
+  on('famShare', async () => {
+    const text = `냉장고 레시피 우리집 코드: ${house}\n앱에서 '가족과 함께 쓰기' → 코드 입력\n${location.protocol.startsWith('http') && !NATIVE ? location.href.split('#')[0] : 'https://super1935-netizen.github.io/Onyou/'}`;
+    if (navigator.share){ try{ await navigator.share({text}); }catch(e){} return; }
+    try{ await navigator.clipboard.writeText(text); toast('공유 문구를 복사했어요'); }catch(e){ toast(house); }
+  });
+  const f = $('famJoin');
+  if (f) f.onsubmit = e => { e.preventDefault(); const c = cleanCode($('famCode').value); if (c.length < 8){ toast('코드를 확인해 주세요'); return; } famConnect(c, 'join').then(ok => ok && toast('우리집에 연결됐어요')); };
 }
 
 /* ── 공통 ── */
@@ -375,4 +512,7 @@ route(); showWeather({type:seasonGuess(), temp:null, code:3, place:'위치 확�
 renderAll(); showInstall(); loadWeather(false);
 setSaved(store.get('fridge', null) ? '이 기기에 자동 저장 중' : '');
 initCloud();
+$('famBtn').addEventListener('click', openFam);
+renderFam();
+if (house) famConnect(house, 'resume');
 }
