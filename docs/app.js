@@ -351,7 +351,9 @@ $('shareBtn').addEventListener('click', async () => {
 window.addEventListener('hashchange', route);
 
 /* ── 설치(PWA) ── */
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const standalone = NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (NATIVE) $('shareBtn').hidden = true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let deferred = null;
 function showInstall(){
@@ -366,7 +368,7 @@ function showInstall(){
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; showInstall(); });
 window.addEventListener('appinstalled', () => { deferred = null; toast('설치 완료! 홈 화면에서 열어보세요'); showInstall(); });
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if (!NATIVE && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 /* 시작 */
 route(); showWeather({type:seasonGuess(), temp:null, code:3, place:'위치 확인 중', desc:''});

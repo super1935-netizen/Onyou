@@ -1,0 +1,6 @@
+{
+  "appId": "com.onyou.fridgerecipe",
+  "appName": "냉장고 레시피",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

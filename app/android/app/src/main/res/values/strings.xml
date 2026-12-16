@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">냉장고 레시피</string>
+    <string name="title_activity_main">냉장고 레시피</string>
+    <string name="package_name">com.onyou.fridgerecipe</string>
+    <string name="custom_url_scheme">com.onyou.fridgerecipe</string>
+</resources>
