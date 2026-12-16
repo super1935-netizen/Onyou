@@ -41,18 +41,27 @@ function analyze(r){
 }
 
 /* ── 카드 ── */
+const LV = ['', '쉬움', '보통', '어려움'];
 function card(r, a, opts = {}){
-  const pct = Math.round((a.total - a.miss.length) / a.total * 100);
   const tags = [];
-  if (opts.wx && r.w.includes(wxType)) tags.push('<span class="tag wx">날씨 딱!</span>');
-  tags.push(a.miss.length ? `<span class="tag">${a.miss.length}개 부족</span>` : '<span class="tag ok">재료 다 있음</span>');
+  if (opts.wx && r.w.includes(wxType)) tags.push('<span class="tag fit">오늘 날씨에 딱</span>');
+  if (!opts.wx) tags.push(a.miss.length ? `<span class="tag no">${a.miss.length}개 부족</span>` : '<span class="tag ok">바로 가능</span>');
   const need = a.miss.length
-    ? `<div class="need">필요한 재료: <span>${a.miss.map(m => esc(m.n)).join(', ')}</span></div>` : '';
+    ? `<div class="need">필요한 재료 <span style="color:var(--miss);font-weight:700">${a.miss.map(m => esc(m.n)).join(', ')}</span></div>` : '';
   return `<button class="card" type="button" data-id="${esc(r.id)}">
     <div class="row"><h3>${esc(r.name)}</h3>${tags.join('')}</div>
-    <div class="meta">${esc(r.cat)} · ${r.t}분 · ${'★'.repeat(r.lv)}${'☆'.repeat(3 - r.lv)}</div>
-    ${need}<div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div></button>`;
+    <div class="meta">${esc(r.cat)} · ${r.t}분 · ${LV[r.lv]}</div>${need}</button>`;
 }
+function listInto(id, items, emptyMsg, opts){
+  const box = $(id), more = $(id + 'More'), open = expanded[id];
+  const shown = open ? items : items.slice(0, LIMIT);
+  box.innerHTML = items.length ? shown.map(x => card(x.r, x.a, opts)).join('') : `<div class="empty">${emptyMsg}</div>`;
+  if (!more) return;
+  more.hidden = items.length <= LIMIT;
+  more.textContent = open ? '접기' : `${items.length - LIMIT}개 더 보기`;
+  more.onclick = () => { expanded[id] = !open; renderFridge(); };
+}
+const LIMIT = 5, expanded = {};
 
 /* ── 냉장고 ── */
 function addFridge(text){
@@ -66,7 +75,7 @@ function addFridge(text){
 function renderFridge(){
   $('fCount').textContent = fridge.length ? `${fridge.length}가지` : '';
   $('fChips').innerHTML = fridge.length
-    ? fridge.map((f, i) => `<span class="chip">${esc(f)}<button type="button" class="chip" style="padding:0;background:none" data-del="${i}" aria-label="${esc(f)} 빼기"><b>×</b></button></span>`).join('')
+    ? fridge.map((f, i) => `<span class="chip">${esc(f)}<button type="button" class="x" data-del="${i}" aria-label="${esc(f)} 빼기">×</button></span>`).join('')
     : '<div class="empty" style="width:100%">냉장고가 비어 있어요. 가진 재료를 입력해 주세요.</div>';
   $('quick').innerHTML = QUICK.map(q => `<button type="button" class="chip ${fridge.some(f => norm(f) === q) ? 'has' : ''}" data-q="${q}">+ ${q}</button>`).join('');
   $('pantry').innerHTML = window.PANTRY.map(([n]) => `<button type="button" data-p="${n}" aria-pressed="${pantry.includes(n)}">${n}</button>`).join('');
@@ -77,10 +86,8 @@ function renderFridge(){
                        .sort((x, y) => x.a.miss.length - y.a.miss.length || y.a.have - x.a.have);
   $('readyN').textContent = ready.length ? `${ready.length}개` : '';
   $('almostN').textContent = almost.length ? `${almost.length}개` : '';
-  $('ready').innerHTML = ready.length ? ready.map(x => card(x.r, x.a)).join('')
-    : '<div class="empty">아직 재료가 모두 갖춰진 요리가 없어요. 아래 요리들은 조금만 더 있으면 돼요!</div>';
-  $('almost').innerHTML = almost.length ? almost.map(x => card(x.r, x.a)).join('')
-    : '<div class="empty">재료를 더 입력하면 추천이 늘어나요.</div>';
+  listInto('ready', ready, '아직 재료가 모두 갖춰진 요리가 없어요. 아래 요리들은 조금만 더 있으면 돼요!');
+  listInto('almost', almost, '재료를 더 입력하면 추천이 늘어나요.');
 }
 
 /* ── 날씨 ── */
@@ -124,7 +131,7 @@ function showWeather(d){
   $('wxPlace').textContent = `${d.place}${d.desc ? ' · ' + d.desc : ''}${d.feel != null ? ` · 체감 ${Math.round(d.feel)}°` : ''}`;
   $('wxMsg').textContent = `${WX[d.type].label} — ${WX[d.type].title}`;
   $('wxTitle').textContent = WX[d.type].title;
-  $('wxSub').textContent = `${d.place} ${d.temp == null ? '' : Math.round(d.temp) + '°, '}${WX[d.type].sub}`;
+  $('wxSub').textContent = `${d.place}${d.temp == null ? '' : ' ' + Math.round(d.temp) + '°'} · 내 냉장고 재료로 바로 만들 수 있는 요리만 골랐어요.`;
   renderWeather();
 }
 async function fetchWeather(lat, lon, placeFallback){
@@ -157,12 +164,14 @@ function loadWeather(force){
 }
 function renderWeather(){
   $('seg').innerHTML = CATS.map(c => `<button type="button" role="tab" aria-selected="${c === cat}" data-c="${c}">${c}</button>`).join('');
-  const list = R.filter(r => r.cat === cat).map(r => {
-    const a = analyze(r);
-    const score = (r.w.includes(wxType) ? 10 : 0) + (r.w[0] === wxType ? 3 : 0) - a.miss.length * 1.2;
-    return {r, a, score};
-  }).sort((x, y) => y.score - x.score);
-  $('wxList').innerHTML = list.map(x => card(x.r, x.a, {wx:true})).join('');
+  // 냉장고 재료로 바로 만들 수 있는 요리만, 날씨에 잘 맞는 순으로 5개
+  const list = R.filter(r => r.cat === cat).map(r => ({r, a: analyze(r)}))
+    .filter(x => x.a.miss.length === 0)
+    .map(x => ({...x, score: (x.r.w.includes(wxType) ? 10 : 0) + (x.r.w[0] === wxType ? 3 : 0) + x.a.have * 0.5}))
+    .sort((x, y) => y.score - x.score).slice(0, LIMIT);
+  $('wxList').innerHTML = list.length ? list.map(x => card(x.r, x.a, {wx:true})).join('')
+    : `<div class="empty">지금 냉장고 재료로 바로 만들 수 있는 ${esc(cat)} 요리가 없어요.<br>
+       <a href="#fridge" style="color:var(--tomato);font-weight:700">냉장고에 재료 추가하기</a></div>`;
 }
 
 /* ── 검색 ── */
