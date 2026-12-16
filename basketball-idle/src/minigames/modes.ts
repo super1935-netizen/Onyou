@@ -1,7 +1,9 @@
 import { drawBall, drawBallShadow } from '../render/ball';
-import { CourtScene, drawLedBoard, renderArena, type ShotKind } from '../render/court';
+import { CourtScene, drawHoopBack, drawHoopFront, drawLedBoard, renderArena, type HoopGeom, type ShotKind } from '../render/court';
+import { withReflection } from '../render/paint';
+import { drawPlayerFront, FRONT_DRIBBLE } from '../render/playerFront';
 import { drawPlayer, lerpPose, POSES, RIVAL_LOOK, type Look } from '../render/player';
-import { clamp, easeInOut, easeOut, lerp, withAlpha, type Vec } from '../render/util';
+import { clamp, easeInOut, easeOut, lerp, mulberry32, withAlpha, type Vec } from '../render/util';
 import type { Judgment, Note } from '../systems/rhythm';
 
 export interface ModeSetup {
@@ -240,6 +242,7 @@ export class StealMode implements MinigameMode {
     const flinch = clamp(1 - (t - this.stealT) / 0.3, 0, 1);
     const atkPose = lerpPose(POSES.dribbleLow, POSES.dribbleHigh, height);
     atkPose.lean -= flinch * 0.35;
+    withReflection(ctx, floorY, 0.12, () => drawPlayer(ctx, atkPose, atkX + flinch * m * 0.2, floorY, ph, RIVAL_LOOK, -1, 0, false));
     const aj = drawPlayer(ctx, atkPose, atkX + flinch * m * 0.2, floorY, ph, RIVAL_LOOK, -1);
 
     // 수비수 (내 선수)
@@ -251,6 +254,7 @@ export class StealMode implements MinigameMode {
       defPose = lerpPose(defPose, POSES.stealReach, k);
       slide = k * m * 0.35;
     }
+    withReflection(ctx, floorY, 0.12, () => drawPlayer(ctx, defPose, w * 0.3 + slide, floorY, ph * 1.02, this.s.look, 1, 0, false));
     drawPlayer(ctx, defPose, w * 0.3 + slide, floorY, ph * 1.02, this.s.look, 1);
 
     // 공
@@ -479,5 +483,366 @@ export class PassMode implements MinigameMode {
   popupAt(n: Note): Vec {
     const p = this.lanePos(n.lane, 1);
     return { x: p.x, y: p.y - this.h * 0.12 };
+  }
+}
+
+// ═══════════════════════ 4) 크로스오버 드리블 ═══════════════════════
+
+const SIDE_COLORS = ['#4fc3f7', '#ff7043'];
+
+/** 정면을 보는 선수가 박자에 맞춰 좌우로 드리블. 노트 = 공이 바닥에 닿는 위치(왼/오른쪽) */
+export class DribbleMode implements MinigameMode {
+  private w = 0;
+  private h = 0;
+  private dpr = 1;
+  private bg?: HTMLCanvasElement;
+  private floorY = 0;
+  private S = 0;
+  private bounces: { t: number; side: number }[] = [];
+  private pressT = [-9, -9];
+  private missT = [-9, -9];
+  private bursts = new Bursts();
+
+  constructor(private s: ModeSetup) {
+    // 공이 바닥에 닿는 순간 목록: 모든 노트 + 노트 사이 빈 박자는 같은 손으로 제자리 드리블
+    const notes = [...s.notes].sort((a, b) => a.t - b.t);
+    const out: { t: number; side: number }[] = [];
+    for (let t = 0; t < notes[0].t - s.beat * 0.6; t += s.beat) out.push({ t, side: notes[0].lane });
+    notes.forEach((n, i) => {
+      out.push({ t: n.t, side: n.lane });
+      const end = notes[i + 1]?.t ?? n.t + s.beat * 4;
+      for (let t = n.t + s.beat; t < end - s.beat * 0.6; t += s.beat) out.push({ t, side: n.lane });
+    });
+    this.bounces = out;
+  }
+
+  resize(w: number, h: number, dpr: number): void {
+    this.w = w;
+    this.h = h;
+    this.dpr = dpr;
+    this.floorY = h * 0.8;
+    this.S = Math.min(h * 0.56, w * 1.1) / 1.95;
+    this.bg = undefined;
+  }
+
+  laneAt(x: number): number {
+    return x < this.w / 2 ? 0 : 1;
+  }
+
+  private approach(): number {
+    return Math.max(0.8, this.s.beat * 1.6);
+  }
+
+  private markerX(side: number): number {
+    return this.w / 2 + (side ? 1 : -1) * 0.36 * this.S;
+  }
+
+  /** 시각 t 의 공 위치와 지금 공을 다루는 손 */
+  private ballAt(t: number): { p: Vec; side: number; height: number } {
+    const b = this.bounces;
+    let i = 0;
+    while (i < b.length - 2 && b[i + 1].t <= t) i++;
+    const b0 = b[i];
+    const b1 = b[i + 1] ?? { t: b0.t + this.s.beat, side: b0.side };
+    const u = clamp((t - b0.t) / (b1.t - b0.t), 0, 1);
+    const r = this.S * 0.12;
+    const low = this.floorY + 0.03 * this.S - r;
+    const top = this.floorY - 0.74 * this.S;
+    const x0 = this.markerX(b0.side);
+    const x1 = this.markerX(b1.side);
+    let p: Vec;
+    if (u < 0.5) {
+      const q = u * 2;
+      p = { x: x0, y: lerp(low, top, 1 - (1 - q) * (1 - q)) };
+    } else {
+      const q = u * 2 - 1;
+      p = { x: lerp(x0, x1, q), y: lerp(top, low, q * q) };
+    }
+    return { p, side: b0.side, height: (low - p.y) / (low - top) };
+  }
+
+  draw(ctx: CanvasRenderingContext2D, t: number): void {
+    const { w, h, floorY, S } = this;
+    if (!this.bg) this.bg = renderArena(w, h, this.dpr, { floorTop: 0.42, teamColor: this.s.look.jersey, meter: S, floorY });
+    ctx.drawImage(this.bg, 0, 0, w, h);
+    drawLedBoard(ctx, w, h * 0.42 - h * 0.04, h * 0.04, t, '#81c784');
+    const r = S * 0.12;
+
+    // 화면 반쪽 탭 피드백
+    for (let l = 0; l < 2; l++) {
+      const k = clamp(1 - (t - this.pressT[l]) / 0.18, 0, 1);
+      if (k <= 0) continue;
+      const g = ctx.createLinearGradient(0, h * 0.6, 0, h);
+      g.addColorStop(0, withAlpha(SIDE_COLORS[l], 0));
+      g.addColorStop(1, withAlpha(SIDE_COLORS[l], 0.25 * k));
+      ctx.fillStyle = g;
+      ctx.fillRect(l * w * 0.5, h * 0.6, w * 0.5, h * 0.4);
+    }
+
+    // 바닥 마커 (공이 떨어질 자리)
+    const by = floorY + 0.03 * S;
+    for (let l = 0; l < 2; l++) {
+      const mx = this.markerX(l);
+      ctx.strokeStyle = withAlpha(SIDE_COLORS[l], 0.55);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.ellipse(mx, by, r * 1.5, r * 0.55, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = withAlpha(SIDE_COLORS[l], 0.7);
+      ctx.font = `900 ${Math.round(r * 0.8)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(l ? 'R' : 'L', mx, by + r * 1.3);
+    }
+
+    const ball = this.ballAt(t);
+    const pose = { ...FRONT_DRIBBLE, crouch: 0.55 + 0.06 * Math.cos((t / this.s.beat) * Math.PI * 2), sway: clamp(((ball.p.x - w / 2) / S) * 0.3, -0.13, 0.13) };
+    // 공을 다루는 손은 공 윗면을 따라가고, 반대 손은 수비수를 막듯 옆으로
+    const hover = { x: this.markerX(ball.side) + (ball.side ? 1 : -1) * 0.03 * S, y: floorY - 0.74 * S - r * 0.9 };
+    const ballTop = { x: ball.p.x, y: ball.p.y - r * 0.85 };
+    const k = clamp(ball.height / 0.6, 0, 1);
+    const active = { x: lerp(hover.x, ballTop.x, k), y: lerp(hover.y, ballTop.y, k) };
+    const guard = (side: number) => ({ x: w / 2 + (side ? 1 : -1) * 0.5 * S, y: floorY - 1.0 * S });
+    const opts = (shadow: boolean) => ({
+      handL: ball.side === 0 ? active : guard(0),
+      handR: ball.side === 1 ? active : guard(1),
+      shadow,
+      beforeArms: () => {
+        // 잔상 (빠른 공 움직임)
+        for (let i = 3; i >= 1; i--) {
+          const pp = this.ballAt(t - i * 0.018).p;
+          drawBall(ctx, pp.x, pp.y, r, 0, 0.12 * (4 - i));
+        }
+        drawBall(ctx, ball.p.x, ball.p.y, r, t * 7);
+      },
+    });
+    withReflection(ctx, floorY, 0.13, () => drawPlayerFront(ctx, pose, w / 2, floorY, S * 1.95, this.s.look, opts(false)));
+    drawBallShadow(ctx, ball.p.x, by, r, by - r - ball.p.y);
+    drawPlayerFront(ctx, pose, w / 2, floorY, S * 1.95, this.s.look, opts(true));
+
+    // 접근 원
+    const A = this.approach();
+    for (const n of this.s.notes) {
+      if (n.judged) continue;
+      const dt = n.t - t;
+      if (dt > A || dt < -0.15) continue;
+      const mx = this.markerX(n.lane);
+      const rr = r * 1.5 + Math.max(0, dt / A) * r * 5;
+      ctx.strokeStyle = withAlpha(SIDE_COLORS[n.lane], clamp(1 - dt / A, 0.2, 1));
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(mx, by, rr, rr * 0.4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let l = 0; l < 2; l++) {
+      const mk = clamp(1 - (t - this.missT[l]) / 0.4, 0, 1);
+      if (mk <= 0) continue;
+      const mx = this.markerX(l);
+      ctx.strokeStyle = `rgba(239,83,80,${mk})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(mx - r, by - r);
+      ctx.lineTo(mx + r, by + r);
+      ctx.moveTo(mx + r, by - r);
+      ctx.lineTo(mx - r, by + r);
+      ctx.stroke();
+    }
+    this.bursts.draw(ctx, t, r * 1.4);
+  }
+
+  onTap(lane: number, t: number): void {
+    this.pressT[lane] = t;
+  }
+
+  onJudge(n: Note, j: Judgment, t: number): void {
+    if (j === 'miss') {
+      this.missT[n.lane] = t;
+      return;
+    }
+    this.bursts.add(this.markerX(n.lane), this.floorY + 0.03 * this.S, t, j === 'perfect' ? '#ffd54f' : SIDE_COLORS[n.lane], 9);
+  }
+
+  popupAt(n: Note): Vec {
+    return { x: this.markerX(n.lane), y: this.h * 0.24 };
+  }
+}
+
+// ═══════════════════════ 5) 리바운드 ═══════════════════════
+
+/** 슈팅 머신이 던진 공이 림·백보드를 맞고 튀어나오면, 최고점에서 점프해 잡아낸다 */
+export class ReboundMode implements MinigameMode {
+  private w = 0;
+  private h = 0;
+  private dpr = 1;
+  private bg?: HTMLCanvasElement;
+  private hoop!: HoopGeom;
+  private floorY = 0;
+  private ph = 0;
+  private playerX = 0;
+  private catchPt: Vec = { x: 0, y: 0 };
+  private jumpH = 0;
+  private bursts = new Bursts();
+  /** 노트별 궤적 변주 (림 앞/뒤/백보드, 튀는 높이) */
+  private vary: { kind: number; bounce: number }[];
+  private outlet = new Map<Note, { from: Vec; t0: number }>();
+  private held = new Map<Note, Vec>();
+
+  constructor(private s: ModeSetup) {
+    const rng = mulberry32(s.notes.length * 7919);
+    this.vary = s.notes.map(() => ({ kind: Math.floor(rng() * 3), bounce: 0.5 + rng() * 0.6 }));
+  }
+
+  resize(w: number, h: number, dpr: number): void {
+    this.w = w;
+    this.h = h;
+    this.dpr = dpr;
+    this.floorY = h * 0.84;
+    const m = (this.floorY - h * 0.2) / 3.05;
+    this.ph = 1.95 * m;
+    this.jumpH = 0.55 * m;
+    this.playerX = w * 0.34;
+    // 점프 최고점에서 손이 닿는 위치 = 잡는 지점 (보이지 않는 캔버스에서 한 번 계산)
+    const probe = document.createElement('canvas').getContext('2d')!;
+    const j = drawPlayer(probe, POSES.reboundReach, this.playerX, this.floorY, this.ph, this.s.look, 1, this.jumpH);
+    this.catchPt = { x: (j.handN.x + j.handF.x) / 2 + m * 0.03, y: Math.min(j.handN.y, j.handF.y) - m * 0.1 };
+    this.hoop = { x: Math.min(w - 0.9 * m, this.catchPt.x + 1.6 * m), y: this.floorY - 3.05 * m, r: 0.23 * m, m, floorY: this.floorY, color: this.s.look.jersey };
+    this.bg = undefined;
+  }
+
+  laneAt(): number {
+    return 0;
+  }
+
+  private arc(a: Vec, b: Vec, hh: number, u: number): Vec {
+    return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - 4 * hh * u * (1 - u) };
+  }
+
+  /** 아직 잡지 않은 공의 위치 */
+  private ballPath(i: number, t: number): { p: Vec; alpha: number } | null {
+    const n = this.s.notes[i];
+    const { hoop, catchPt } = this;
+    const m = hoop.m;
+    const v = this.vary[i];
+    const T = n.t;
+    const tRim = T - 0.5;
+    const tLaunch = tRim - 0.75;
+    if (t < tLaunch) return null;
+    const launch = { x: -0.05 * this.w, y: this.h * 0.5 };
+    const contact =
+      v.kind === 0 ? { x: hoop.x - hoop.r * 0.9, y: hoop.y - hoop.r * 0.3 } : v.kind === 1 ? { x: hoop.x + hoop.r * 0.7, y: hoop.y - hoop.r * 0.35 } : { x: hoop.x + 0.33 * m, y: hoop.y - 0.45 * m };
+    if (t < tRim) return { p: this.arc(launch, contact, 1.6 * m, (t - tLaunch) / (tRim - tLaunch)), alpha: 1 };
+    if (t < T || !n.judged || n.judged === 'miss') {
+      if (t <= T) return { p: this.arc(contact, catchPt, v.bounce * m, (t - tRim) / (T - tRim)), alpha: 1 };
+      // 놓침: 손끝을 스치고 떨어짐
+      const s = t - T;
+      if (s > 1.3) return null;
+      const vx = ((catchPt.x - contact.x) / 0.5) * 0.7;
+      const y = Math.min(this.floorY - hoop.r * 0.5, catchPt.y + 0.5 * 9.8 * m * s * s);
+      return { p: { x: catchPt.x + vx * s, y }, alpha: clamp(1.5 - s, 0, 1) };
+    }
+    return null;
+  }
+
+  draw(ctx: CanvasRenderingContext2D, t: number): void {
+    const { w, h, hoop, floorY } = this;
+    const m = hoop.m;
+    if (!this.bg) this.bg = renderArena(w, h, this.dpr, { floorTop: 0.58, teamColor: this.s.look.jersey, baselineX: hoop.x + 0.375 * m + 1.2 * m, meter: m, floorY });
+    ctx.drawImage(this.bg, 0, 0, w, h);
+    drawLedBoard(ctx, w, h * 0.58 - h * 0.045, h * 0.045, t, '#ffd54f');
+    drawHoopBack(ctx, hoop);
+
+    // 가장 가까운 노트 기준으로 점프 (공을 읽고 미리 뜀)
+    let tau = 9;
+    let near: Note | null = null;
+    for (const n of this.s.notes) {
+      const d = t - n.t;
+      if (d > -0.26 && d < 0.3 && Math.abs(d) < Math.abs(tau)) {
+        tau = d;
+        near = n;
+      }
+    }
+    const bob = 0.5 + 0.5 * Math.cos((t / this.s.beat) * Math.PI * 2);
+    let pose = lerpPose(POSES.boxOut, { ...POSES.boxOut, legN: [0.8, 1.15], legF: [-0.3, 0.6] }, bob * 0.6);
+    let jump = 0;
+    if (near) {
+      const k = Math.max(0, 1 - (tau / 0.26) ** 2);
+      jump = this.jumpH * k;
+      const caught = near.judged && near.judged !== 'miss';
+      pose = lerpPose(pose, tau > 0 && caught ? lerpPose(POSES.reboundReach, POSES.catch, clamp(tau / 0.2, 0, 1)) : POSES.reboundReach, Math.min(1, k * 1.6));
+    }
+    const drawMe = (shadow: boolean) => drawPlayer(ctx, pose, this.playerX, floorY, this.ph, this.s.look, 1, jump, shadow);
+    withReflection(ctx, floorY, 0.12, () => drawMe(false));
+    const j = drawMe(true);
+    const r = m * 0.12;
+    const hands = { x: (j.handN.x + j.handF.x) / 2, y: Math.min(j.handN.y, j.handF.y) - r * 0.7 };
+
+    // 접근 원 (잡는 지점)
+    const A = Math.max(0.8, this.s.beat * 1.6);
+    let target = false;
+    for (const n of this.s.notes) {
+      if (n.judged) continue;
+      const dt = n.t - t;
+      if (dt > A || dt < -0.1) continue;
+      target = true;
+      const rr = r * 1.4 + Math.max(0, dt / A) * r * 5;
+      ctx.strokeStyle = `rgba(255,213,79,${clamp(1 - dt / A, 0.2, 1)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(this.catchPt.x, this.catchPt.y, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (target) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(this.catchPt.x, this.catchPt.y, r * 1.4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 공들
+    this.s.notes.forEach((n, i) => {
+      const caught = n.judged && n.judged !== 'miss' && n.hitAt !== undefined;
+      if (caught) {
+        const since = t - n.t;
+        if (since < 0.32 && near === n) {
+          this.held.set(n, hands);
+          drawBall(ctx, hands.x, hands.y, r, 0);
+          return;
+        }
+        // 아웃렛 패스: 왼쪽 동료에게 길게
+        if (!this.outlet.has(n)) this.outlet.set(n, { from: this.held.get(n) ?? this.catchPt, t0: t });
+        const o = this.outlet.get(n)!;
+        const u = (t - o.t0) / 0.5;
+        if (u > 1) return;
+        const p = this.arc(o.from, { x: -0.1 * w, y: h * 0.42 }, m * 0.5, u);
+        drawBall(ctx, p.x, p.y, r, -t * 8);
+        return;
+      }
+      const bp = this.ballPath(i, t);
+      if (!bp) return;
+      drawBallShadow(ctx, bp.p.x, floorY, r, floorY - bp.p.y);
+      drawBall(ctx, bp.p.x, bp.p.y, r, t * 6, bp.alpha);
+    });
+
+    drawHoopFront(ctx, hoop, 0, t);
+    this.bursts.draw(ctx, t, r * 1.6);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = `700 ${Math.round(h * 0.022)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('원이 겹칠 때 탭해서 리바운드!', w / 2, h * 0.95);
+  }
+
+  onTap(): void {}
+
+  onJudge(_n: Note, j: Judgment, t: number): void {
+    if (j !== 'miss') this.bursts.add(this.catchPt.x, this.catchPt.y, t, j === 'perfect' ? '#ffd54f' : '#4fc3f7', 10);
+  }
+
+  popupAt(): Vec {
+    return { x: this.w * 0.5, y: this.h * 0.12 + 40 };
   }
 }

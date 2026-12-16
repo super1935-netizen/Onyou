@@ -1,4 +1,5 @@
 import { createInitialState, SAVE_VERSION, type GameState } from './state';
+import { MINIGAME_IDS } from '../systems/minigame';
 
 const KEY = 'basketball-idle-save';
 
@@ -35,11 +36,7 @@ export function migrate(data: Partial<GameState>): GameState {
     stats: { ...base.stats, ...data.stats },
     totals: { ...base.totals, ...data.totals },
     settings: { ...base.settings, ...data.settings },
-    minigames: {
-      shoot: { ...base.minigames.shoot, ...data.minigames?.shoot },
-      steal: { ...base.minigames.steal, ...data.minigames?.steal },
-      pass: { ...base.minigames.pass, ...data.minigames?.pass },
-    },
+    minigames: Object.fromEntries(MINIGAME_IDS.map((id) => [id, { ...base.minigames[id], ...data.minigames?.[id] }])) as GameState['minigames'],
     history: data.history ?? [],
   };
   // if ((data.version ?? 0) < 2) { ... } 처럼 버전별 변환을 여기에 추가

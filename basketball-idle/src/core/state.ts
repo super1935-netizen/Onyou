@@ -1,5 +1,5 @@
 import { STAT_IDS, type StatId } from '../data/stats';
-import type { MinigameId } from '../systems/minigame';
+import { MINIGAME_IDS, type MinigameId } from '../systems/minigame';
 import type { Grade } from '../systems/rhythm';
 
 export const SAVE_VERSION = 2;
@@ -62,11 +62,7 @@ export function createInitialState(now = Date.now()): GameState {
     careerGold: 0,
     totals: { taps: 0, matches: 0, wins: 0, retirements: 0 },
     history: [],
-    minigames: {
-      shoot: { best: null, bestScore: 0, plays: 0 },
-      steal: { best: null, bestScore: 0, plays: 0 },
-      pass: { best: null, bestScore: 0, plays: 0 },
-    },
+    minigames: Object.fromEntries(MINIGAME_IDS.map((id) => [id, { best: null, bestScore: 0, plays: 0 }])) as Record<MinigameId, MinigameRecord>,
     settings: { sound: true, vibration: true, rhythmOffsetMs: 0 },
     lastSaved: now,
   };

@@ -3,7 +3,8 @@ import type { StatId } from '../data/stats';
 import { incomePerSecond } from './economy';
 import type { Grade } from './rhythm';
 
-export type MinigameId = 'shoot' | 'steal' | 'pass';
+export const MINIGAME_IDS = ['shoot', 'steal', 'pass', 'dribble', 'rebound'] as const;
+export type MinigameId = (typeof MINIGAME_IDS)[number];
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 export interface MinigameDef {
@@ -22,6 +23,8 @@ export const MINIGAMES: MinigameDef[] = [
   { id: 'shoot', name: '리듬 슛 연습', icon: '🎯', stat: 'shooting', lanes: 1, maxDensity: 1, desc: '비트에 맞춰 점프슛!', howTo: '공이 왼쪽 원에 겹치는 순간 화면을 탭하세요.\nPERFECT면 클린슛, 놓치면 림을 맞고 튕겨나갑니다.' },
   { id: 'steal', name: '스틸 훈련', icon: '🛡️', stat: 'defense', lanes: 1, maxDensity: 0.55, desc: '드리블 타이밍을 읽고 가로채기', howTo: '상대 공 주위의 원이 줄어들어\n안쪽 링과 겹치는 순간(공이 바닥에 닿는 순간) 탭하세요.' },
   { id: 'pass', name: '원터치 패스', icon: '🤝', stat: 'passing', lanes: 3, maxDensity: 0.7, desc: '3명의 동료와 박자 맞춰 패스', howTo: '동료가 보낸 공이 아래 원에 닿을 때\n그 줄(왼쪽/가운데/오른쪽)을 탭해 다시 패스하세요.' },
+  { id: 'dribble', name: '크로스오버', icon: '🏀', stat: 'dribble', lanes: 2, maxDensity: 0.6, desc: '좌우 크로스오버 드리블', howTo: '공이 떨어질 자리(L/R)에 원이 줄어듭니다.\n원이 겹치는 순간 그쪽 화면 절반(왼쪽/오른쪽)을 탭하세요.' },
+  { id: 'rebound', name: '리바운드', icon: '🙌', stat: 'rebound', lanes: 1, maxDensity: 0.3, desc: '튀어나온 공을 최고점에서 낚아채기', howTo: '림을 맞고 튀어나온 공이 머리 위 원에 들어오는 순간 탭하세요.\n타이밍이 맞으면 공을 잡아 아웃렛 패스까지!' },
 ];
 
 export const DIFFICULTIES: Record<Difficulty, { name: string; bpm: number; density: number; mult: number }> = {

@@ -2,7 +2,7 @@
 export function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rot = 0, alpha = 1): void {
   if (alpha <= 0) return;
   ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha *= alpha; // 반사 등 바깥 투명도와 곱해짐
   ctx.translate(x, y);
   ctx.rotate(rot);
 

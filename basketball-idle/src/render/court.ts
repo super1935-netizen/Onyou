@@ -1,5 +1,6 @@
 import { drawBall, drawBallShadow } from './ball';
 import { drawPlayer, lerpPose, playerLook, POSES, type Look, type Pose } from './player';
+import { withReflection } from './paint';
 import { clamp, easeInOut, lerp, mulberry32, shade, withAlpha, type Vec } from './util';
 
 // ───────────────────────── 경기장 배경 ─────────────────────────
@@ -468,6 +469,7 @@ export class CourtScene {
         ballMode = u > 0.75 ? 'dribble' : 'none';
       }
     }
+    withReflection(ctx, hoop.floorY, 0.13, () => drawPlayer(ctx, pose, this.playerX, hoop.floorY, this.playerH, this.look, 1, jump, false));
     const j = drawPlayer(ctx, pose, this.playerX, hoop.floorY, this.playerH, this.look, 1, jump);
     const r = this.ballR;
 

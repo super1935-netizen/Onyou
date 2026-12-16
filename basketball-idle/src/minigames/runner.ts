@@ -7,7 +7,7 @@ import { DIFFICULTIES, MINIGAME_BARS, MINIGAME_ENERGY_COST, type Difficulty, typ
 import { generateChart, RhythmSession, type Grade, type Judgment } from '../systems/rhythm';
 import { h, toast } from '../ui/dom';
 import { BeatAudio } from './audio';
-import { PassMode, ShootMode, StealMode, type MinigameMode, type ModeSetup } from './modes';
+import { DribbleMode, PassMode, ReboundMode, ShootMode, StealMode, type MinigameMode, type ModeSetup } from './modes';
 
 const COUNT_IN = 4;
 const JUDGE_STYLE: Record<Judgment, { text: string; color: string }> = {
@@ -90,7 +90,8 @@ async function play(game: Game, def: MinigameDef, diff: Difficulty, overlay: HTM
   const beat = 60 / D.bpm;
   const totalBeats = COUNT_IN + MINIGAME_BARS * 4 + 1;
   const setup: ModeSetup = { notes, beat, countIn: COUNT_IN, totalBeats, look: playerLook(game.state.league) };
-  const mode: MinigameMode = def.id === 'shoot' ? new ShootMode(setup) : def.id === 'steal' ? new StealMode(setup) : new PassMode(setup);
+  const MODES: Record<MinigameDef['id'], new (s: ModeSetup) => MinigameMode> = { shoot: ShootMode, steal: StealMode, pass: PassMode, dribble: DribbleMode, rebound: ReboundMode };
+  const mode = new MODES[def.id](setup);
   const session = new RhythmSession(notes);
 
   const canvas = h('canvas.mg-canvas');
@@ -184,7 +185,7 @@ async function play(game: Game, def: MinigameDef, diff: Difficulty, overlay: HTM
   };
 
   if (import.meta.env.DEV || location.search.includes('debug')) {
-    (window as unknown as Record<string, unknown>).__mg = { session, songTime, offset, notes };
+    (window as unknown as Record<string, unknown>).__mg = { session, songTime, offset, notes, lanes: def.lanes };
   }
   raf = requestAnimationFrame(frame);
 }
