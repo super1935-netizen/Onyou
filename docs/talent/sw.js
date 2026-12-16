@@ -1,5 +1,5 @@
 // 달란트 체크 서비스워커: 앱 화면은 항상 최신(네트워크 우선), 끊기면 저장본 사용
-const CACHE = 'talent-v1';
+const CACHE = 'talent-v2';
 const SHELL = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
