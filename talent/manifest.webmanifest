@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "달란트 체크",
+  "short_name": "달란트",
+  "description": "교회학교 달란트 체크",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2448c9",
+  "theme_color": "#2448c9",
+  "lang": "ko",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
