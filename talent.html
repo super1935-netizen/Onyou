@@ -2,319 +2,292 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>달란트 체크</title>
+<meta name="claude:search" content="교회학교 선생님이 분반 학생들의 주일 달란트를 체크하는 앱. 2027년 일요일 날짜를 고르고 학생마다 출석, 머릿돌, 주암송, 월암송, 헌금, 수업태도, 기타 점수를 빼기와 더하기 버튼으로 매깁니다. 항목마다 최대 점수가 있고 누적 점수가 보입니다. 출석부, 포인트 적립표와 비슷한 깔끔한 모바일 화면입니다.">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-    background: #f4f5f7; color: #222; max-width: 560px; margin: 0 auto; min-height: 100vh;
-  }
-  button { font: inherit; cursor: pointer; border: none; }
-  input { font: inherit; }
-  .hidden { display: none !important; }
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5fb,#0f1424);--card:light-dark(#fff,#1a2136);--ink:light-dark(#141a2e,#eef1fa);
+  --mute:light-dark(#6b7390,#9aa3bf);--line:light-dark(#e2e6f0,#2a3350);--soft:light-dark(#eef1f8,#232b44);
+  --main:#2448c9;--main2:light-dark(#dde5ff,#26346b);--gold:#ffc83a;--gold2:light-dark(#fff3cf,#3d3417);--red:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{font:inherit;font-size:16px;color:var(--ink)}
+.hide{display:none!important}
+.wrap{max-width:620px;margin:0 auto}
 
-  /* 로그인 */
-  #auth { padding: 60px 24px; }
-  #auth h1 { text-align: center; font-size: 1.6rem; margin-bottom: 6px; }
-  #auth p.sub { text-align: center; color: #888; margin-bottom: 28px; font-size: .9rem; }
-  .tabs { display: flex; background: #e6e8eb; border-radius: 10px; padding: 4px; margin-bottom: 18px; }
-  .tabs button { flex: 1; padding: 10px; border-radius: 8px; background: none; color: #666; font-weight: 600; }
-  .tabs button.on { background: #fff; color: #222; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-  .field { width: 100%; padding: 14px; border: 1px solid #d5d8dc; border-radius: 10px; margin-bottom: 10px; background: #fff; font-size: 1rem; }
-  .btn { width: 100%; padding: 14px; border-radius: 10px; background: #3b6ef5; color: #fff; font-weight: 700; font-size: 1rem; }
-  .msg { color: #e5484d; font-size: .85rem; min-height: 1.2em; margin-top: 8px; text-align: center; }
+/* 상단 */
+header{position:sticky;top:0;z-index:5;background:var(--main);color:#fff}
+.bar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+.bar h1{font:400 26px/1.1 "Gowun Dodum",sans-serif;flex:1}
+.bar h1 small{display:block;font:500 13px/1.4 "Noto Sans KR",sans-serif;opacity:.8;margin-top:3px}
+.bar .tb{height:40px;padding:0 14px;border-radius:20px;background:rgba(255,255,255,.16);font-size:14px;font-weight:700;color:#fff}
+.bar .tb.on{background:#fff;color:var(--main)}
+#cls{height:40px;border-radius:20px;border:0;padding:0 12px;background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:700;max-width:150px}
+#cls option{color:#141a2e}
+.weeks{display:flex;gap:6px;overflow-x:auto;padding:4px 12px 14px;scrollbar-width:none;scroll-snap-type:x proximity}
+.weeks::-webkit-scrollbar{display:none}
+.wk{flex:none;min-width:52px;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:15px;line-height:1.2;scroll-snap-align:center}
+.wk i{display:block;font-style:normal;font-size:11px;font-weight:500;opacity:.75}
+.wk.on{background:var(--gold);color:#141a2e}
+.wk.has::after{content:"";display:block;width:5px;height:5px;border-radius:50%;background:currentColor;margin:3px auto 0;opacity:.7}
 
-  /* 상단 */
-  header { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #e3e5e8; }
-  .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; }
-  .top .who { font-weight: 700; }
-  .top .who small { color: #888; font-weight: 400; margin-left: 4px; }
-  .top .links button { background: none; color: #3b6ef5; font-size: .9rem; margin-left: 12px; }
-  .weeks { display: flex; gap: 6px; overflow-x: auto; padding: 0 12px 12px; scrollbar-width: none; }
-  .weeks::-webkit-scrollbar { display: none; }
-  .week { flex: none; padding: 8px 12px; border-radius: 20px; background: #eef0f3; color: #555; font-size: .9rem; font-weight: 600; }
-  .week.on { background: #3b6ef5; color: #fff; }
-  .week .m { font-size: .7rem; display: block; line-height: 1; opacity: .7; }
+main{padding:16px 12px 60px}
+.day{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 4px 12px;flex-wrap:wrap}
+.day h2{font-size:20px;font-weight:900}
+.day span{color:var(--mute);font-size:14px}
+.day b{color:var(--main);font-size:18px}
+.ro{background:var(--gold2);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px}
 
-  /* 학생 카드 */
-  main { padding: 12px; }
-  .date-title { font-size: 1.05rem; font-weight: 700; margin: 4px 4px 12px; display: flex; justify-content: space-between; align-items: baseline; }
-  .date-title span { color: #888; font-size: .85rem; font-weight: 400; }
-  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .name { font-weight: 700; font-size: 1.1rem; }
-  .score { font-size: .85rem; color: #888; }
-  .score b { color: #3b6ef5; font-size: 1.15rem; margin-right: 2px; }
-  .items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .item { padding: 10px 4px 8px; border-radius: 10px; background: #f1f2f4; color: #666; text-align: center; font-size: .88rem; font-weight: 600; transition: background .12s; }
-  .item .dots { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
-  .item .dot { width: 9px; height: 9px; border-radius: 50%; background: #d3d6db; }
-  .item.part { background: #e3ebff; color: #3b6ef5; }
-  .item.full { background: #3b6ef5; color: #fff; }
-  .item.full .dot, .item.part .dot.f { background: #ffd43b; }
-  .item.part .dot { background: #b9c9f5; }
-  .etc { grid-column: span 3; display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 10px; background: #f1f2f4; font-size: .88rem; font-weight: 600; color: #666; }
-  .etc.has { background: #fff4d6; color: #9a6b00; }
-  .etc .ctl { display: flex; align-items: center; gap: 10px; }
-  .etc .ctl button { width: 34px; height: 34px; border-radius: 50%; background: #fff; font-size: 1.2rem; font-weight: 700; color: #444; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
-  .etc .ctl .v { min-width: 22px; text-align: center; font-size: 1.05rem; }
-  .empty { text-align: center; color: #999; padding: 50px 0; line-height: 1.7; }
+/* 학생 카드 */
+.card{background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px;border:1px solid var(--line)}
+.ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.nm{font-size:19px;font-weight:900}
+.sc{font-size:13px;color:var(--mute);text-align:right;line-height:1.2}
+.sc b{display:inline-block;font-size:24px;color:var(--main);margin-right:2px}
+.its{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+@media(min-width:520px){.its{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.it{display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:12px;padding:4px 6px 4px 14px}
+.it.p{background:var(--main2)}
+.it.f{background:var(--main);color:#fff}
+.it.etc.p{background:var(--gold2)}
+.it .lb{flex:1;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .v{min-width:44px;text-align:center;font-weight:900;font-size:17px}
+.it .v small{font-size:11px;font-weight:500;opacity:.6}
+.pm{width:36px;height:36px;border-radius:50%;background:var(--card);font-size:20px;font-weight:900;line-height:1;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.it.f .pm{color:var(--ink)}
+.it.f .pm:disabled{opacity:.5}
+.pm:disabled{opacity:.3;cursor:default}
+.ro-mode .pm{display:none}
+.empty{text-align:center;color:var(--mute);padding:48px 12px;line-height:1.8}
 
-  /* 학생 관리 */
-  .add-row { display: flex; gap: 8px; margin-bottom: 14px; }
-  .add-row .field { margin: 0; }
-  .add-row .btn { width: auto; padding: 0 20px; white-space: nowrap; }
-  .st-row { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 8px; }
-  .st-row .total { color: #888; font-size: .85rem; margin-left: 6px; }
-  .st-row button { background: #fdecec; color: #e5484d; padding: 6px 12px; border-radius: 8px; font-size: .85rem; }
-  .help { color: #888; font-size: .82rem; margin: 6px 4px 12px; line-height: 1.6; }
+/* 등록 / 관리 */
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:12px}
+.box h2{font-size:19px;font-weight:900;margin-bottom:6px}
+.box p{color:var(--mute);font-size:14px;margin-bottom:14px}
+.row{display:flex;gap:8px}
+.in{flex:1;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.btn{height:48px;padding:0 20px;border-radius:12px;background:var(--main);color:#fff;font-weight:700;white-space:nowrap}
+.st{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 4px;border-top:1px solid var(--line)}
+.st:first-child{border-top:0}
+.st span{color:var(--mute);font-size:14px;margin-left:6px}
+.del{height:36px;padding:0 12px;border-radius:10px;color:var(--red);background:light-dark(#fdecec,#3a1c1f);font-size:14px;font-weight:700}
+.del.sure{background:var(--red);color:#fff}
+.note{color:var(--mute);font-size:13px;text-align:center;margin-top:18px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#141a2e;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:9}
 </style>
 </head>
 <body>
-
-<!-- 로그인 / 가입 -->
-<section id="auth">
-  <h1>📖 달란트 체크</h1>
-  <p class="sub">교회학교 선생님용</p>
-  <div class="tabs">
-    <button id="tLogin" class="on" onclick="authTab('login')">로그인</button>
-    <button id="tJoin" onclick="authTab('join')">선생님 등록</button>
-  </div>
-  <input class="field" id="aId" placeholder="아이디" autocomplete="username">
-  <input class="field" id="aPw" type="password" placeholder="비밀번호" autocomplete="current-password">
-  <input class="field hidden" id="aClass" placeholder="분반 이름 (예: 초등 3반)">
-  <button class="btn" id="aBtn" onclick="authSubmit()">로그인</button>
-  <div class="msg" id="aMsg"></div>
-</section>
-
-<!-- 메인 -->
-<section id="app" class="hidden">
-  <header>
-    <div class="top">
-      <div class="who" id="who"></div>
-      <div class="links">
-        <button id="modeBtn" onclick="toggleMode()">학생 관리</button>
-        <button onclick="logout()">로그아웃</button>
-      </div>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <h1>달란트 체크<small id="sub">불러오는 중…</small></h1>
+      <select id="cls" class="hide" aria-label="분반 선택"></select>
+      <button class="tb hide" id="mgBtn">학생 관리</button>
     </div>
     <div class="weeks" id="weeks"></div>
-  </header>
+  </div>
+</header>
 
-  <main id="checkView"></main>
-
-  <main id="manageView" class="hidden">
-    <div class="add-row">
-      <input class="field" id="newName" placeholder="학생 이름" onkeydown="if(event.key==='Enter')addStudent()">
-      <button class="btn" onclick="addStudent()">추가</button>
+<div class="wrap">
+  <main id="view"><div class="empty">불러오는 중…</div></main>
+  <main id="mg" class="hide">
+    <div class="box">
+      <h2>학생 추가</h2>
+      <p>이름을 입력하고 추가를 누르세요.</p>
+      <div class="row"><input class="in" id="nn" placeholder="학생 이름" maxlength="20"><button class="btn" id="addBtn">추가</button></div>
     </div>
-    <div id="stList"></div>
+    <div class="box"><h2 id="stTitle">학생 목록</h2><div id="stList"></div></div>
+    <div class="box">
+      <h2>분반 이름</h2>
+      <div class="row"><input class="in" id="rn" maxlength="20"><button class="btn" id="rnBtn">변경</button></div>
+    </div>
   </main>
-</section>
+  <p class="note">항목별 최대 점수: 출석 1 · 머릿돌 2 · 주암송 2 · 월암송 1 · 헌금 1 · 수업태도 2 · 기타 제한 없음</p>
+</div>
+<div id="toast" class="hide"></div>
 
 <script>
-  /* ===== 항목 & 최대 점수 ===== */
-  const ITEMS = [
-    { key: 'att',   label: '출석',     max: 1 },
-    { key: 'stone', label: '머릿돌',   max: 2 },
-    { key: 'wv',    label: '주암송',   max: 2 },
-    { key: 'mv',    label: '월암송',   max: 1 },
-    { key: 'off',   label: '헌금',     max: 1 },
-    { key: 'att2',  label: '수업태도', max: 2 },
-    { key: 'etc',   label: '기타',     max: Infinity },
-  ];
+{
+const ITEMS=[
+  {k:'att',l:'출석',max:1},{k:'stone',l:'머릿돌',max:2},{k:'wv',l:'주암송',max:2},
+  {k:'mv',l:'월암송',max:1},{k:'off',l:'헌금',max:1},{k:'att2',l:'수업태도',max:2},
+  {k:'etc',l:'기타',max:Infinity}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-  /* ===== 2027년 일요일 목록 ===== */
-  const SUNDAYS = [];
-  for (let d = new Date(2027, 0, 1); d.getFullYear() === 2027; d.setDate(d.getDate() + 1)) {
-    if (d.getDay() === 0) SUNDAYS.push(`2027-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
-  }
-  const md = s => { const [, m, d] = s.split('-'); return { m: +m, d: +d }; };
+// 2027년 일요일
+const SUN=[];
+for(let d=new Date(2027,0,1);d.getFullYear()===2027;d.setDate(d.getDate()+1))
+  if(d.getDay()===0)SUN.push(`2027-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+const md=s=>({m:+s.slice(5,7),d:+s.slice(8,10)});
+const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+let week=SUN.find(s=>s>=today)||SUN[SUN.length-1];
 
-  /* ===== 저장소 ===== */
-  const KEY = 'TALENT_APP_V1';
-  const db = JSON.parse(localStorage.getItem(KEY) || '{"teachers":{}}');
-  const save = () => localStorage.setItem(KEY, JSON.stringify(db));
-  let me = null;             // 현재 선생님 아이디
-  let week = defaultWeek();  // 선택된 일요일
-  const T = () => db.teachers[me];
+let db=null,user=null,me=null,isAdmin=false,canW=true;
+let classes={},cid=null,students=[],weeks={},dirty={},mode='check';
+let unsubS=null,unsubW=null,loaded={cls:false,st:false,wk:false};
 
-  function defaultWeek() {
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-    // 오늘 이후 가장 가까운 일요일, 없으면 마지막/첫 주
-    return SUNDAYS.find(s => s >= today) || (today < SUNDAYS[0] ? SUNDAYS[0] : SUNDAYS[SUNDAYS.length-1]);
-  }
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)};
+const canEditCls=c=>!!c&&((c===me&&canW)||isAdmin);
+const rec=(sid,w=week)=>((dirty[w]||weeks[w]||{})[sid])||{};
+const dayTot=r=>ITEMS.reduce((t,i)=>t+(+r[i.k]||0),0);
+const allTot=sid=>SUN.reduce((t,w)=>t+dayTot(rec(sid,w)),0);
 
-  /* ===== 로그인 ===== */
-  let authMode = 'login';
-  function authTab(m) {
-    authMode = m;
-    tLogin.classList.toggle('on', m === 'login');
-    tJoin.classList.toggle('on', m === 'join');
-    aClass.classList.toggle('hidden', m === 'login');
-    aBtn.textContent = m === 'login' ? '로그인' : '등록하기';
-    aMsg.textContent = '';
-  }
-  function authSubmit() {
-    const id = aId.value.trim(), pw = aPw.value;
-    if (!id || !pw) return aMsg.textContent = '아이디와 비밀번호를 입력해주세요.';
-    if (authMode === 'join') {
-      if (db.teachers[id]) return aMsg.textContent = '이미 있는 아이디입니다.';
-      const cls = aClass.value.trim();
-      if (!cls) return aMsg.textContent = '분반 이름을 입력해주세요.';
-      db.teachers[id] = { pw, className: cls, students: [], records: {} };
-      save();
-    } else {
-      if (!db.teachers[id] || db.teachers[id].pw !== pw) return aMsg.textContent = '아이디 또는 비밀번호가 틀렸습니다.';
+/* ---------- 날짜 ---------- */
+function renderWeeks(){
+  $('weeks').innerHTML=SUN.map(s=>{const{m,d}=md(s);const has=students.some(x=>dayTot(rec(x.id,s))>0);
+    return `<button class="wk${s===week?' on':''}${has?' has':''}" data-w="${s}"><i>${m}월</i>${d}일</button>`}).join('');
+  const on=$('weeks').querySelector('.on');on&&on.scrollIntoView({inline:'center',block:'nearest'});
+}
+$('weeks').addEventListener('click',e=>{const b=e.target.closest('.wk');if(!b)return;week=b.dataset.w;renderWeeks();renderCheck()});
+
+/* ---------- 체크 화면 ---------- */
+function cardHTML(s,ro){
+  const r=rec(s.id);
+  const its=ITEMS.map(i=>{const v=+r[i.k]||0,inf=i.max===Infinity;
+    const c=v===0?'':(!inf&&v>=i.max)?'f':'p';
+    return `<div class="it ${c}${inf?' etc':''}"><span class="lb">${i.l}</span>
+      <button class="pm" data-s="${esc(s.id)}" data-k="${i.k}" data-d="-1" aria-label="${i.l} 빼기"${v<=0?' disabled':''}>−</button>
+      <span class="v">${v}${inf?'':`<small>/${i.max}</small>`}</span>
+      <button class="pm" data-s="${esc(s.id)}" data-k="${i.k}" data-d="1" aria-label="${i.l} 더하기"${!inf&&v>=i.max?' disabled':''}>+</button></div>`}).join('');
+  return `<div class="ch"><div class="nm">${esc(s.name)}</div><div class="sc"><b>${dayTot(r)}</b>점<br>누적 ${allTot(s.id)}</div></div><div class="its">${its}</div>`;
+}
+function renderCheck(){
+  if(mode!=='check')return;
+  const v=$('view');
+  if(!cid){return}
+  if(!loaded.st||!loaded.wk){v.innerHTML='<div class="empty">불러오는 중…</div>';return}
+  const ro=!canEditCls(cid),{m,d}=md(week);
+  const sum=students.reduce((t,s)=>t+dayTot(rec(s.id)),0);
+  let h=`<div class="day"><h2>${m}월 ${d}일 주일</h2><span>반 합계 <b id="sum">${sum}</b></span></div>`;
+  if(ro)h+=`<div class="ro">보기 전용입니다. 이 분반은 담당 선생님만 수정할 수 있어요.</div>`;
+  if(!students.length)h+=`<div class="empty">아직 학생이 없어요.${ro?'':'<br>위쪽 <b>학생 관리</b>에서 학생을 추가해 주세요.'}</div>`;
+  h+=`<div class="${ro?'ro-mode':''}">`+students.map(s=>`<div class="card" id="c_${esc(s.id)}">${cardHTML(s,ro)}</div>`).join('')+'</div>';
+  v.innerHTML=h;
+}
+$('view').addEventListener('click',e=>{
+  const b=e.target.closest('.pm');if(!b||b.disabled||!canEditCls(cid))return;
+  const it=ITEMS.find(i=>i.k===b.dataset.k),sid=b.dataset.s;
+  const cur=+rec(sid)[it.k]||0,val=Math.max(0,Math.min(it.max,cur+(+b.dataset.d)));  // 최대 점수 초과 방지
+  if(val===cur)return;
+  const w=week,base=JSON.parse(JSON.stringify(dirty[w]||weeks[w]||{}));
+  base[sid]={...(base[sid]||{})};
+  if(val)base[sid][it.k]=val;else delete base[sid][it.k];
+  if(!Object.keys(base[sid]).length)delete base[sid];
+  dirty[w]=base;
+  const s=students.find(x=>x.id===sid),card=$('c_'+sid);
+  if(card&&s)card.innerHTML=cardHTML(s,false);
+  $('sum')&&($('sum').textContent=students.reduce((t,x)=>t+dayTot(rec(x.id)),0));
+  queueSave(cid,w);
+});
+
+/* ---------- 저장 (주별 문서 하나, 한 번에 하나씩) ---------- */
+const timers={},busy={};
+function queueSave(c,w){clearTimeout(timers[w]);timers[w]=setTimeout(()=>flush(c,w),500)}
+async function flush(c,w){
+  if(busy[w]){queueSave(c,w);return}
+  const data=dirty[w];if(!data)return;
+  busy[w]=true;
+  try{await db.doc(`classes/${c}/weeks/${w}`).set({s:data});
+    if(dirty[w]===data&&c===cid){weeks[w]=data;delete dirty[w]}
+  }catch(err){toast(err&&err.code==='invalid_argument'?'수정 권한이 없어요.':'저장하지 못했어요. 잠시 후 다시 눌러 주세요.');
+    if(err&&err.code==='invalid_argument'){delete dirty[w];renderCheck()}}
+  busy[w]=false;
+}
+addEventListener('beforeunload',e=>{if(Object.keys(dirty).length){e.preventDefault()}});
+
+/* ---------- 분반 선택 / 구독 ---------- */
+function renderClassPicker(){
+  const ids=Object.keys(classes).sort((a,b)=>a===me?-1:b===me?1:String(classes[a].name).localeCompare(classes[b].name,'ko'));
+  const sel=$('cls');
+  sel.innerHTML=ids.map(i=>`<option value="${esc(i)}"${i===cid?' selected':''}>${esc(classes[i].name)}${i===me?' (내 반)':''}</option>`).join('');
+  sel.classList.toggle('hide',ids.length<2&&!(ids.length===1&&ids[0]!==me));
+  $('mgBtn').classList.toggle('hide',!canEditCls(cid));
+  $('sub').textContent=cid&&classes[cid]?classes[cid].name+(cid===me?' · 내 반':' · 보기'):(classes[me]?'':'분반 등록');
+}
+$('cls').addEventListener('change',e=>openClass(e.target.value));
+$('mgBtn').addEventListener('click',()=>setMode(mode==='check'?'manage':'check'));
+
+function openClass(c){
+  if(c===cid)return;
+  unsubS&&unsubS();unsubW&&unsubW();
+  cid=c;students=[];weeks={};dirty={};loaded.st=loaded.wk=false;
+  setMode('check');renderClassPicker();renderCheck();
+  unsubS=db.collection(`classes/${c}/students`).orderBy('at').onSnapshot(snap=>{
+    students=snap.docs.map(d=>({id:d.id,name:String(d.data().name||'')}));loaded.st=true;
+    renderWeeks();renderCheck();renderManage();
+  },()=>{loaded.st=true;renderCheck()});
+  unsubW=db.collection(`classes/${c}/weeks`).onSnapshot(snap=>{
+    weeks={};snap.docs.forEach(d=>{weeks[d.id]=d.data().s||{}});loaded.wk=true;
+    renderWeeks();renderCheck();renderManage();
+  },()=>{loaded.wk=true;renderCheck()});
+}
+
+/* ---------- 분반 등록 ---------- */
+function renderRegister(){
+  $('view').innerHTML=`<div class="box"><h2>내 분반 등록</h2><p>처음 오셨네요. 맡은 분반 이름을 입력해 주세요. 로그인한 Claude 계정이 선생님 아이디가 됩니다.</p>
+    <form class="row" id="regF"><input class="in" id="regN" placeholder="예: 초등 3반" maxlength="20" required><button class="btn">등록</button></form></div>
+    ${Object.keys(classes).length?'<p class="note">다른 선생님 분반은 위쪽 목록에서 볼 수 있어요.</p>':''}`;
+  $('regF').addEventListener('submit',async e=>{e.preventDefault();const n=$('regN').value.trim();if(!n)return;
+    try{await db.doc(`classes/${me}`).set({name:n});}catch{toast('등록하지 못했어요. 이 페이지 수정 권한(Contributor 이상)이 필요해요.')}});
+}
+
+/* ---------- 학생 관리 ---------- */
+function setMode(m){
+  mode=m;$('view').classList.toggle('hide',m!=='check');$('mg').classList.toggle('hide',m!=='manage');
+  $('weeks').classList.toggle('hide',m!=='check');
+  $('mgBtn').textContent=m==='check'?'학생 관리':'체크하기';$('mgBtn').classList.toggle('on',m==='manage');
+  if(m==='manage'){$('rn').value=classes[cid]?.name||'';renderManage()}else renderCheck();
+}
+function renderManage(){
+  if(mode!=='manage')return;
+  $('stTitle').textContent=`학생 목록 (${students.length}명)`;
+  $('stList').innerHTML=students.length?students.map(s=>`<div class="st"><div><b>${esc(s.name)}</b><span>누적 ${allTot(s.id)}</span></div>
+    <button class="del" data-s="${esc(s.id)}">삭제</button></div>`).join(''):'<p style="margin:0">아직 학생이 없어요.</p>';
+}
+async function addStudent(){
+  const n=$('nn').value.trim();if(!n||!canEditCls(cid))return;
+  $('nn').value='';$('nn').focus();
+  try{await db.collection(`classes/${cid}/students`).add({name:n,at:Date.now()})}catch{toast('추가하지 못했어요.')}
+}
+$('addBtn').addEventListener('click',addStudent);
+$('nn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)addStudent()});
+$('stList').addEventListener('click',async e=>{
+  const b=e.target.closest('.del');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말 삭제';setTimeout(()=>{b.classList.remove('sure');b.textContent='삭제'},3000);return}
+  try{await db.doc(`classes/${cid}/students/${b.dataset.s}`).delete()}catch{toast('삭제하지 못했어요.')}
+});
+$('rnBtn').addEventListener('click',async()=>{const n=$('rn').value.trim();if(!n)return;
+  try{await db.doc(`classes/${cid}`).set({name:n});toast('분반 이름을 바꿨어요.')}catch{toast('바꾸지 못했어요.')}});
+
+/* ---------- 시작 ---------- */
+renderWeeks();
+(async()=>{
+  const fail=setTimeout(()=>{if(!db)$('view').innerHTML='<div class="empty">연결이 늦어지고 있어요. 잠시만 기다려 주세요.</div>'},10000);
+  [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  clearTimeout(fail);
+  if(!db||!user){$('sub').textContent='';$('view').innerHTML='<div class="empty">로그인하고 이 페이지를 공유받은 사람만 볼 수 있어요.</div>';return}
+  me=await user.id();isAdmin=!!(await user.canEdit());const cw=await user.can('data.write');canW=cw!==false;
+  let first=true;
+  const t=setTimeout(()=>{if(first)$('view').innerHTML='<div class="empty">데이터를 아직 불러오지 못했어요. 잠시만 기다려 주세요.</div>'},10000);
+  db.collection('classes').onSnapshot(snap=>{
+    classes={};snap.docs.forEach(d=>{classes[d.id]={name:String(d.data().name||'이름 없는 반')}});
+    if(snap.metadata.fromCache&&first&&!classes[me])return; // 확인될 때까지 등록 화면 보류
+    if(first){first=false;clearTimeout(t)}
+    if(!cid||!classes[cid]){
+      if(classes[me])openClass(me);
+      else if(canW&&me){cid=null;renderClassPicker();$('weeks').classList.add('hide');renderRegister();return}
+      else{const k=Object.keys(classes)[0];if(k)openClass(k);else{$('view').innerHTML='<div class="empty">아직 등록된 분반이 없어요.</div>'}}
     }
-    login(id);
-  }
-  function login(id) {
-    me = id;
-    sessionStorage.setItem(KEY + '_ME', id);
-    auth.classList.add('hidden');
-    app.classList.remove('hidden');
-    who.innerHTML = `${esc(T().className)}<small>${esc(id)} 선생님</small>`;
-    showCheck();
-  }
-  function logout() {
-    me = null;
-    sessionStorage.removeItem(KEY + '_ME');
-    aPw.value = '';
-    app.classList.add('hidden');
-    auth.classList.remove('hidden');
-  }
-
-  /* ===== 주(일요일) 선택 ===== */
-  function renderWeeks() {
-    weeks.innerHTML = SUNDAYS.map(s => {
-      const { m, d } = md(s);
-      return `<button class="week ${s === week ? 'on' : ''}" data-w="${s}" onclick="pickWeek('${s}')"><span class="m">${m}월</span>${d}일</button>`;
-    }).join('');
-    const on = weeks.querySelector('.on');
-    if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }
-  function pickWeek(s) { week = s; renderWeeks(); renderCheck(); }
-
-  /* ===== 점수 ===== */
-  const rec = (sid, w = week) => (T().records[w] || {})[sid] || {};
-  const dayTotal = r => ITEMS.reduce((t, it) => t + (r[it.key] || 0), 0);
-  const allTotal = sid => SUNDAYS.reduce((t, w) => t + dayTotal(rec(sid, w)), 0);
-
-  function setScore(sid, key, val) {
-    const it = ITEMS.find(i => i.key === key);
-    val = Math.max(0, Math.min(it.max, val));   // 최대 점수 초과 방지
-    const recs = T().records;
-    recs[week] = recs[week] || {};
-    recs[week][sid] = recs[week][sid] || {};
-    if (val) recs[week][sid][key] = val; else delete recs[week][sid][key];
-    save();
-    renderCard(sid);
-  }
-  // 탭하면 0 → 1 → … → 최대 → 0 순환
-  function tapItem(sid, key) {
-    const it = ITEMS.find(i => i.key === key);
-    const cur = rec(sid)[key] || 0;
-    setScore(sid, key, cur >= it.max ? 0 : cur + 1);
-  }
-  function etc(sid, delta) { setScore(sid, 'etc', (rec(sid).etc || 0) + delta); }
-
-  /* ===== 체크 화면 ===== */
-  function showCheck() {
-    modeBtn.textContent = '학생 관리';
-    checkView.classList.remove('hidden');
-    manageView.classList.add('hidden');
-    weeks.classList.remove('hidden');
-    renderWeeks();
-    renderCheck();
-  }
-  function renderCheck() {
-    const { m, d } = md(week);
-    const st = T().students;
-    if (!st.length) {
-      checkView.innerHTML = `<div class="empty">아직 학생이 없어요.<br>오른쪽 위 <b>학생 관리</b>에서 학생을 추가해주세요.</div>`;
-      return;
-    }
-    const sum = st.reduce((t, s) => t + dayTotal(rec(s.id)), 0);
-    checkView.innerHTML =
-      `<div class="date-title">2027년 ${m}월 ${d}일 (주일)<span>이번 주 합계 ${sum}</span></div>` +
-      st.map(s => `<div class="card" id="c_${s.id}"></div>`).join('');
-    st.forEach(s => renderCard(s.id));
-  }
-  function renderCard(sid) {
-    const el = document.getElementById('c_' + sid);
-    if (!el) return;
-    const s = T().students.find(x => x.id === sid);
-    const r = rec(sid);
-    const btns = ITEMS.filter(it => it.max !== Infinity).map(it => {
-      const v = r[it.key] || 0;
-      const cls = v === 0 ? '' : v >= it.max ? 'full' : 'part';
-      const dots = Array.from({ length: it.max }, (_, i) => `<i class="dot ${i < v ? 'f' : ''}"></i>`).join('');
-      return `<button class="item ${cls}" onclick="tapItem('${sid}','${it.key}')">${it.label}<div class="dots">${dots}</div></button>`;
-    }).join('');
-    const e = r.etc || 0;
-    el.innerHTML = `
-      <div class="card-head">
-        <div class="name">${esc(s.name)}</div>
-        <div class="score"><b>${dayTotal(r)}</b>점 · 누적 ${allTotal(sid)}</div>
-      </div>
-      <div class="items">
-        ${btns}
-        <div class="etc ${e ? 'has' : ''}">기타
-          <div class="ctl">
-            <button onclick="etc('${sid}',-1)">−</button>
-            <span class="v">${e}</span>
-            <button onclick="etc('${sid}',1)">+</button>
-          </div>
-        </div>
-      </div>`;
-    const title = checkView.querySelector('.date-title span');
-    if (title) title.textContent = `이번 주 합계 ${T().students.reduce((t, x) => t + dayTotal(rec(x.id)), 0)}`;
-  }
-
-  /* ===== 학생 관리 ===== */
-  function toggleMode() {
-    if (manageView.classList.contains('hidden')) showManage(); else showCheck();
-  }
-  function showManage() {
-    modeBtn.textContent = '체크하기';
-    checkView.classList.add('hidden');
-    manageView.classList.remove('hidden');
-    weeks.classList.add('hidden');
-    renderManage();
-    newName.focus();
-  }
-  function renderManage() {
-    const st = T().students;
-    stList.innerHTML = `<div class="help">학생 ${st.length}명 · 이름 옆 숫자는 1년 누적 달란트</div>` +
-      st.map(s => `<div class="st-row"><div><b>${esc(s.name)}</b><span class="total">${allTotal(s.id)}</span></div>
-        <button onclick="removeStudent('${s.id}')">삭제</button></div>`).join('');
-  }
-  function addStudent() {
-    const name = newName.value.trim();
-    if (!name) return;
-    T().students.push({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name });
-    save();
-    newName.value = '';
-    renderManage();
-    newName.focus();
-  }
-  function removeStudent(sid) {
-    const s = T().students.find(x => x.id === sid);
-    if (!confirm(`${s.name} 학생을 삭제할까요?\n기록도 함께 지워집니다.`)) return;
-    T().students = T().students.filter(x => x.id !== sid);
-    Object.values(T().records).forEach(w => delete w[sid]);
-    save();
-    renderManage();
-  }
-
-  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
-
-  // 새로고침해도 로그인 유지 (탭을 닫으면 로그아웃)
-  const saved = sessionStorage.getItem(KEY + '_ME');
-  if (saved && db.teachers[saved]) login(saved);
-  aPw.addEventListener('keydown', e => { if (e.key === 'Enter') authSubmit(); });
+    renderClassPicker();
+  },()=>{clearTimeout(t);$('view').innerHTML='<div class="empty">데이터에 접근할 수 없어요.</div>'});
+})();
+}
 </script>
 </body>
 </html>
