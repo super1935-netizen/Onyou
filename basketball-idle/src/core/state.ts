@@ -1,8 +1,9 @@
 import { STAT_IDS, type StatId } from '../data/stats';
 import { MINIGAME_IDS, type MinigameId } from '../systems/minigame';
 import type { Grade } from '../systems/rhythm';
+import type { AttendanceState, DailyState } from '../systems/daily';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface MinigameRecord {
   best: Grade | null;
@@ -44,6 +45,10 @@ export interface GameState {
   purchases: { removeAds: boolean; incomeBoost: boolean; starterPack: boolean; tokens: string[] };
   /** 보상형 광고 일일 시청 횟수 */
   adDaily: { day: string; counts: Partial<Record<string, number>> };
+  /** 일일 미션 진행도 (자정 초기화) */
+  daily: DailyState;
+  /** 출석 보상 */
+  attendance: AttendanceState;
   /** rhythmOffsetMs: 리듬 판정 보정 (+ 면 늦게 쳐도 인정) */
   settings: { sound: boolean; vibration: boolean; rhythmOffsetMs: number };
   lastSaved: number;
@@ -69,6 +74,8 @@ export function createInitialState(now = Date.now()): GameState {
     minigames: Object.fromEntries(MINIGAME_IDS.map((id) => [id, { best: null, bestScore: 0, plays: 0 }])) as Record<MinigameId, MinigameRecord>,
     purchases: { removeAds: false, incomeBoost: false, starterPack: false, tokens: [] },
     adDaily: { day: '', counts: {} },
+    daily: { day: '', progress: {}, claimed: [], bonusClaimed: false },
+    attendance: { lastDay: '', count: 0 },
     settings: { sound: true, vibration: true, rhythmOffsetMs: 0 },
     lastSaved: now,
   };

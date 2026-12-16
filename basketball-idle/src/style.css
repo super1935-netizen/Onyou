@@ -200,3 +200,31 @@ nav.tabs {
 .fake-ad-count { font-size: 48px; font-weight: 900; color: var(--accent); }
 .fake-ad-actions { display: flex; gap: 8px; }
 .fake-ad-actions .btn { flex: 1; padding: 12px; }
+
+/* 출석 · 일일 미션 */
+.daily-btn {
+  position: absolute; top: 40px; left: 8px; z-index: 2; padding: 5px 10px; border-radius: 12px;
+  border: 1px solid rgba(255,179,92,.6); background: rgba(0,0,0,.6); color: var(--text); font-size: 12px; font-weight: 700;
+}
+.daily-btn .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-left: 5px; vertical-align: middle; animation: pulse 1s infinite alternate; }
+.daily-btn .dot[hidden] { display: none; }
+@keyframes pulse { from { transform: scale(.8); } to { transform: scale(1.25); } }
+.daily-sheet { max-height: 88vh; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.daily-sheet h2 { text-align: center; }
+.daily-body { display: flex; flex-direction: column; gap: 8px; }
+.daily-body h3 { margin-top: 6px; }
+.att-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.att-cell {
+  position: relative; background: var(--card-2); border-radius: 10px; padding: 6px 4px; text-align: center;
+  font-size: 11px; line-height: 1.35; border: 2px solid transparent; min-height: 58px;
+}
+.att-cell small { color: var(--sub); display: block; }
+.att-cell.big { grid-column: span 2; background: linear-gradient(135deg, #3a2a08, var(--card-2)); }
+.att-cell.today { border-color: var(--accent); box-shadow: 0 0 10px rgba(255,138,31,.5); }
+.att-cell.done { opacity: .55; }
+.att-cell .check { position: absolute; inset: 0; border-radius: 8px; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--good); }
+.mission { display: flex; align-items: center; gap: 8px; background: var(--card-2); border-radius: 10px; padding: 8px; font-size: 13px; }
+.mission .progress-bar { height: 6px; margin: 4px 0; background: var(--bg); }
+.mission .btn { min-width: 58px; }
+.mission.claimed { opacity: .5; }
+.mission-icon { font-size: 22px; }

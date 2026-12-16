@@ -40,6 +40,8 @@ export function migrate(data: Partial<GameState>): GameState {
     history: data.history ?? [],
     purchases: { ...base.purchases, ...data.purchases, tokens: data.purchases?.tokens ?? [] },
     adDaily: data.adDaily ?? base.adDaily,
+    daily: data.daily ?? base.daily,
+    attendance: data.attendance ?? base.attendance,
   };
   // if ((data.version ?? 0) < 2) { ... } 처럼 버전별 변환을 여기에 추가
   merged.version = SAVE_VERSION;

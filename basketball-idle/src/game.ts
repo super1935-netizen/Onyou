@@ -14,6 +14,7 @@ import { betterGrade, minigameReward, type Difficulty, type MinigameDef } from '
 import type { RhythmSession } from './systems/rhythm';
 import { openMinigame } from './minigames/runner';
 import { upgradeStat, upgradeStatMax } from './systems/training';
+import { ATTENDANCE_REWARDS, canCheckIn, checkIn, claimBonus, claimMission, trackMission, type MissionId } from './systems/daily';
 import { AppUI } from './ui/app';
 import { modal, toast } from './ui/dom';
 
@@ -41,13 +42,17 @@ export class Game {
   start(): void {
     this.ui.mount();
     this.collectOffline();
+    this.showAttendanceIfNew();
     void this.initMonetization();
     setInterval(() => this.tick(), TICK_MS);
 
     // 앱이 백그라운드로 가면 저장, 돌아오면 오프라인 보상 정산
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.saveNow();
-      else this.collectOffline();
+      else {
+        this.collectOffline();
+        this.showAttendanceIfNew(); // 자정을 넘겨 다시 켠 경우
+      }
     });
     window.addEventListener('pagehide', () => this.saveNow());
   }
@@ -197,20 +202,57 @@ export class Game {
     }
   }
 
+  // ───────── 출석 · 일일 미션 ─────────
+
+  /** 오늘 아직 출석 안 했으면 출석 보상 화면 표시 */
+  private showAttendanceIfNew(): void {
+    if (canCheckIn(this.state)) this.ui.openDaily(true);
+  }
+
+  checkIn(): void {
+    const r = checkIn(this.state);
+    if (!r) return;
+    const big = r.day === ATTENDANCE_REWARDS.length;
+    toast(`${big ? '🎉 ' : ''}출석 ${r.day}일차 보상: ${r.text}`);
+    this.saveNow();
+    this.ui.update();
+  }
+
+  claimMission(id: MissionId): void {
+    const t = claimMission(this.state, id);
+    if (!t) return;
+    toast(`미션 완료! ${t}`);
+    this.saveNow();
+    this.ui.update();
+  }
+
+  claimDailyBonus(): void {
+    const t = claimBonus(this.state);
+    if (!t) return;
+    toast(`🎁 올클리어 보너스! ${t}`);
+    this.saveNow();
+    this.ui.update();
+  }
+
   tap(): number {
     this.ui.shoot();
     const v = tapValue(this.state);
     addGold(this.state, v);
     this.state.totals.taps += 1;
+    trackMission(this.state, 'taps');
     return v;
   }
 
   upgrade(id: StatId): void {
-    if (upgradeStat(this.state, id)) this.ui.update();
+    if (upgradeStat(this.state, id)) {
+      trackMission(this.state, 'upgrades');
+      this.ui.update();
+    }
   }
 
   upgradeMax(id: StatId): void {
     const n = upgradeStatMax(this.state, id);
+    trackMission(this.state, 'upgrades', n);
     if (n > 0) toast(`+${n} 레벨 훈련 완료!`);
     this.ui.update();
   }
@@ -218,6 +260,8 @@ export class Game {
   match(silent = false): void {
     const r = playMatch(this.state);
     if (!r) return;
+    trackMission(this.state, 'matches');
+    if (r.win) trackMission(this.state, 'wins');
     if (r.promoted) {
       const L = LEAGUES[this.state.league];
       modal('🎉 승급!', [`${L.icon} ${L.name}에 진출했습니다!`, h2('상대가 강해지는 대신 수익이 크게 늘어납니다.')], [{ label: '좋아요', primary: true }]);
@@ -248,6 +292,7 @@ export class Game {
     rec.best = betterGrade(rec.best, s.grade);
     rec.bestScore = Math.max(rec.bestScore, s.score);
     rec.plays += 1;
+    trackMission(this.state, 'minigames');
     this.saveNow();
     this.ui.update();
     return { ...reward, newBest };

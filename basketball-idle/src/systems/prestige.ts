@@ -25,5 +25,7 @@ export function retire(s: GameState): GameState | null {
   next.minigames = s.minigames;
   next.purchases = s.purchases;
   next.adDaily = s.adDaily;
+  next.daily = s.daily;
+  next.attendance = s.attendance;
   return next;
 }

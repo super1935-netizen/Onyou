@@ -13,6 +13,18 @@ import { DIFFICULTIES, MINIGAMES, MINIGAME_ENERGY_COST } from '../systems/miniga
 import { PRODUCTS, isOwned, productDesc } from '../systems/shop';
 import { AD_DAILY_LIMIT, ENERGY_AD_AMOUNT, GOLD_BONUS_MINUTES, adRemaining } from '../systems/adRewards';
 import { addGold } from '../systems/economy';
+import {
+  ALL_CLEAR_REWARD,
+  ATTENDANCE_REWARDS,
+  MISSIONS,
+  attendanceIndex,
+  canCheckIn,
+  canClaimBonus,
+  canClaimMission,
+  hasDailyNotice,
+  missionProgress,
+  rewardText,
+} from '../systems/daily';
 
 type TabId = 'train' | 'match' | 'shop' | 'career' | 'settings';
 const TABS: { id: TabId; label: string; icon: string }[] = [
@@ -42,8 +54,12 @@ export class AppUI {
     const fame = h('span.value');
     const power = h('span.value');
     const league = h('div.league-badge');
+    const dailyDot = h('span.dot');
+    const dailyBtn = h('button.daily-btn', { onclick: () => this.openDaily(false) }, ['📋 출석·미션', dailyDot]);
+    dailyBtn.addEventListener('pointerdown', (e) => e.stopPropagation()); // 코트 탭(슈팅)으로 처리되지 않게
     this.headerUpdate = () => {
       const s = this.game.state;
+      dailyDot.hidden = !hasDailyNotice(s);
       gold.textContent = fmt(s.gold);
       income.textContent = `+${fmt(incomePerSecond(s))}/초`;
       fame.textContent = fmt(s.fame);
@@ -59,7 +75,7 @@ export class AppUI {
     ]);
 
     const court = this.buildCourt();
-    court.prepend(league);
+    court.prepend(league, dailyBtn);
 
     this.content = h('main.content');
     const nav = h(
@@ -245,6 +261,81 @@ export class AppUI {
       h('h3', { textContent: '최근 경기' }),
       history,
     ]);
+  }
+
+  /** 출석 보상 + 일일 미션 창. 보상을 받을 때마다 내용을 다시 그린다 */
+  openDaily(attendanceFirst: boolean): void {
+    if (document.querySelector('.daily-sheet')) return;
+    const body = h('div.daily-body');
+    const overlay = h('div.overlay', {}, [
+      h('div.modal.daily-sheet', {}, [
+        h('h2', { textContent: '📋 출석 · 일일 미션' }),
+        body,
+        h('button.btn.big', { textContent: '닫기', onclick: () => overlay.remove() }),
+      ]),
+    ]);
+    const render = () => {
+      const s = this.game.state;
+      // 출석
+      const today = attendanceIndex(s);
+      const can = canCheckIn(s);
+      const cells = ATTENDANCE_REWARDS.map((r, i) => {
+        const done = i < today || (!can && i === today);
+        const cls: `div.${string}` = `div.att-cell${done ? '.done' : ''}${i === today && can ? '.today' : ''}${i === 6 ? '.big' : ''}`;
+        return h(cls, {}, [h('small', { textContent: `${i + 1}일` }), h('div', { textContent: rewardText(s, r) }), ...(done ? [h('div.check', { textContent: '✔' })] : [])]);
+      });
+      const checkBtn = h('button.btn.primary.big', {
+        textContent: can ? `출석 보상 받기 (${today + 1}일차)` : '오늘 출석 완료 ✔ 내일 또 오세요!',
+        disabled: !can,
+        onclick: () => {
+          this.game.checkIn();
+          render();
+        },
+      });
+      // 미션
+      const missions = MISSIONS.map((m) => {
+        const p = missionProgress(s, m);
+        const claimed = s.daily.claimed.includes(m.id);
+        const btn = h(`button.btn.small${canClaimMission(s, m) ? '.primary' : ''}`, {
+          textContent: claimed ? '완료' : p >= m.goal ? '받기' : `${p}/${m.goal}`,
+          disabled: !canClaimMission(s, m),
+          onclick: () => {
+            this.game.claimMission(m.id);
+            render();
+          },
+        });
+        return h(`div.mission${claimed ? '.claimed' : ''}`, {}, [
+          h('div.mission-icon', { textContent: m.icon }),
+          h('div.grow', {}, [
+            h('div', { textContent: m.name }),
+            h('div.progress-bar', {}, [h('div.fill', { style: `width:${(p / m.goal) * 100}%` })]),
+            h('div.desc', { textContent: `보상 ${rewardText(s, m.reward)}` }),
+          ]),
+          btn,
+        ]);
+      });
+      const doneCount = s.daily.claimed.length;
+      const bonusBtn = h(`button.btn.big${canClaimBonus(s) ? '.primary' : ''}`, {
+        textContent: s.daily.bonusClaimed ? '🎁 올클리어 보너스 받음 ✔' : `🎁 올클리어 보너스 (${doneCount}/${MISSIONS.length})`,
+        disabled: !canClaimBonus(s),
+        onclick: () => {
+          this.game.claimDailyBonus();
+          render();
+        },
+      });
+      body.replaceChildren(
+        h('h3', { textContent: '출석 보상 (7일마다 반복)' }),
+        h('div.att-grid', {}, cells),
+        checkBtn,
+        h('h3', { textContent: '일일 미션 (매일 자정 초기화)' }),
+        ...missions,
+        bonusBtn,
+        h('div.desc.center', { textContent: `미션 5개를 모두 완료하면 ${rewardText(s, ALL_CLEAR_REWARD)}` }),
+      );
+    };
+    render();
+    document.body.append(overlay);
+    if (!attendanceFirst) body.querySelector('h3:nth-of-type(2)')?.scrollIntoView({ block: 'nearest' });
   }
 
   /** 보상형 광고 버튼 (남은 횟수 표시 · 광고 제거 구매 시 즉시 지급) */
