@@ -60,6 +60,17 @@ main{padding:16px 12px 40px}
 .pm{width:36px;height:36px;border-radius:50%;background:var(--card);color:var(--ink);font-size:20px;font-weight:900;line-height:1;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .pm:disabled{opacity:.3;cursor:default}
 .it.f .pm:disabled{opacity:.5}
+.sumBtn{display:block;width:100%;height:44px;margin-top:10px;border-radius:12px;background:var(--gold);color:#141a2e;font-weight:900;font-size:15px}
+.sumBtn.on{background:var(--gold2);color:var(--ink)}
+.sumBox{margin-top:8px;border-radius:14px;background:var(--gold2);padding:14px}
+.sumTop{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px dashed light-dark(#e6cf8a,#5a4a1f)}
+.sumTop span{font-weight:700;line-height:1.35}
+.sumTop small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.sumTop b{font-size:34px;font-weight:900;line-height:1}
+.sumIts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin-top:10px;font-size:14px}
+.sumIts div{display:flex;justify-content:space-between}
+.sumIts span{color:var(--mute)}
+.mk{background:var(--gold2);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px;line-height:1.6}
 .empty{text-align:center;color:var(--mute);padding:48px 12px;line-height:1.8}
 
 /* 상자 / 입력 */
@@ -215,6 +226,13 @@ const canEdit=c=>!!c&&(c===tid||isAdmin);
 const rec=(sid,w=week)=>((dirty[w]||weeks[w]||{})[sid])||{};
 const dayTot=r=>ITEMS.reduce((t,i)=>t+(+r[i.k]||0),0);
 const allTot=sid=>SUN.reduce((t,w)=>t+dayTot(rec(sid,w)),0);
+// 반기: 1~6월 상반기, 7~12월 하반기
+const halfOf=w=>+w.slice(5,7)<=6?1:2;
+const HN=h=>h===1?'상반기':'하반기';
+const halfTot=(sid,h)=>SUN.filter(w=>halfOf(w)===h).reduce((t,w)=>t+dayTot(rec(sid,w)),0);
+const halfItem=(sid,h,k)=>SUN.filter(w=>halfOf(w)===h).reduce((t,w)=>t+(+rec(sid,w)[k]||0),0);
+const isMarket=w=>{const m=+w.slice(5,7);return m===6||m===12};
+const openSum=new Set();
 
 /* ================= 로그인 / 등록 ================= */
 let authMode='login';
@@ -396,7 +414,7 @@ function renderWeeks(){
     return `<button class="wk${s===week?' on':''}${has?' has':''}" data-w="${s}"><i>${m}월</i>${d}일</button>`}).join('');
   const on=$('weeks').querySelector('.on');on&&on.scrollIntoView({inline:'center',block:'nearest'});
 }
-$('weeks').addEventListener('click',e=>{const b=e.target.closest('.wk');if(!b)return;week=b.dataset.w;renderWeeks();renderCheck()});
+$('weeks').addEventListener('click',e=>{const b=e.target.closest('.wk');if(!b)return;week=b.dataset.w;openSum.clear();renderWeeks();renderCheck()});
 
 function cardHTML(s){
   const r=rec(s.id);
@@ -406,7 +424,15 @@ function cardHTML(s){
       <button class="pm" data-s="${esc(s.id)}" data-k="${i.k}" data-d="-1" aria-label="${i.l} 빼기"${v<=0?' disabled':''}>−</button>
       <span class="v">${v}${inf?'':`<small>/${i.max}</small>`}</span>
       <button class="pm" data-s="${esc(s.id)}" data-k="${i.k}" data-d="1" aria-label="${i.l} 더하기"${!inf&&v>=i.max?' disabled':''}>+</button></div>`}).join('');
-  return `<div class="ch"><div class="nm">${esc(s.name)}</div><div class="sc"><b>${dayTot(r)}</b>점<br>누적 ${allTot(s.id)}점</div></div><div class="its">${its}</div>`;
+  const h=halfOf(week);
+  let sum='';
+  if(isMarket(week)){
+    const open=openSum.has(s.id);
+    sum=`<button class="sumBtn${open?' on':''}" data-sum="${esc(s.id)}">${HN(h)} 합계 ${open?'닫기':'보기'}</button>`;
+    if(open)sum+=`<div class="sumBox"><div class="sumTop"><span>${HN(h)} 누적 달란트<small>${h===1?'1월~6월':'7월~12월'}</small></span><b>${halfTot(s.id,h)}</b></div>
+      <div class="sumIts">${ITEMS.map(i=>`<div><span>${i.l}</span><b>${halfItem(s.id,h,i.k)}</b></div>`).join('')}</div></div>`;
+  }
+  return `<div class="ch"><div class="nm">${esc(s.name)}</div><div class="sc"><b>${dayTot(r)}</b>점<br>${HN(h)} 누적 ${halfTot(s.id,h)}점</div></div><div class="its">${its}</div>${sum}`;
 }
 function renderCheck(){
   if(mode!=='check'||!cid)return;
@@ -414,12 +440,15 @@ function renderCheck(){
   if(!loaded.st||!loaded.wk){v.innerHTML='<div class="empty">불러오는 중…</div>';return}
   const {m,d}=md(week);
   const sum=students.reduce((t,s)=>t+dayTot(rec(s.id)),0);
-  let h=`<div class="day"><h2>${m}월 ${d}일 주일</h2><span>반 합계<b id="sum">${sum}</b></span></div>`;
+  let h=`${isMarket(week)?`<div class="mk">${m}월은 ${HN(halfOf(week))} 달란트 시장 달이에요. 학생 카드 아래 <b>합계 보기</b>를 누르세요.</div>`:''}<div class="day"><h2>${m}월 ${d}일 주일</h2><span>반 합계<b id="sum">${sum}</b></span></div>`;
   if(!students.length)h+=`<div class="empty">아직 학생이 없어요.<br>위쪽 <b>학생 관리</b>에서 학생을 추가해 주세요.</div>`;
   h+=students.map(s=>`<div class="card" id="c_${esc(s.id)}">${cardHTML(s)}</div>`).join('');
   v.innerHTML=h;
 }
 $('view').addEventListener('click',e=>{
+  const sb=e.target.closest('[data-sum]');
+  if(sb){const id=sb.dataset.sum;openSum.has(id)?openSum.delete(id):openSum.add(id);
+    const s=students.find(x=>x.id===id),card=$('c_'+id);if(card&&s)card.innerHTML=cardHTML(s);return}
   const b=e.target.closest('.pm');if(!b||b.disabled||!canEdit(cid))return;
   const it=ITEMS.find(i=>i.k===b.dataset.k),sid=b.dataset.s;
   const cur=+rec(sid)[it.k]||0,val=Math.max(0,Math.min(it.max,cur+(+b.dataset.d)));  // 최대 점수 초과 방지
@@ -463,7 +492,7 @@ function renderRegister(){
 function renderManage(){
   if(mode!=='manage')return;
   $('stTitle').textContent=`학생 목록 (${students.length}명)`;
-  $('stList').innerHTML=students.length?students.map(s=>`<div class="st"><div><b>${esc(s.name)}</b><span>누적 ${allTot(s.id)}점</span></div>
+  $('stList').innerHTML=students.length?students.map(s=>`<div class="st"><div><b>${esc(s.name)}</b><span>상반기 ${halfTot(s.id,1)} · 하반기 ${halfTot(s.id,2)}</span></div>
     <button class="del" data-s="${esc(s.id)}">삭제</button></div>`).join(''):'<p class="d" style="margin:6px 0 0">아직 학생이 없어요.</p>';
 }
 async function addStudent(){
