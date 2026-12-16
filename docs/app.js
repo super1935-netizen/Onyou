@@ -10,8 +10,9 @@ const QUICK = ['계란','김치','양파','대파','두부','감자','당근','�
 /* ── 저장 ── */
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('fr_'+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem('fr_'+k, JSON.stringify(v)); }catch(e){} }
+  set(k, v){ try{ localStorage.setItem('fr_'+k, JSON.stringify(v)); }catch(e){} if (SYNC.includes(k)) autosave(); }
 };
+const SYNC = ['fridge','pantry','cart','cat'];
 let fridge = store.get('fridge', ['계란','김치','양파','대파','두부','밥']);
 let pantry = store.get('pantry', window.PANTRY.filter(p => p[1]).map(p => p[0]));
 let cart = store.get('cart', []);          // [{n:'이름', r:'레시피명', d:false}]
@@ -99,11 +100,11 @@ const WX = {
   mild:{label:'선선해요', title:'날씨 좋은 날, 가볍게 한 끼', sub:'오늘 같은 날엔 뭐든 맛있어요. 무난하고 맛있는 메뉴예요.'}
 };
 const ICONS = {
-  sun:'<circle cx="32" cy="32" r="12" fill="#ffd35c"/><g stroke="#ffd35c" stroke-width="4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13.6 13.6l5 5M45.4 45.4l5 5M13.6 50.4l5-5M45.4 18.6l5-5"/></g>',
-  cloud:'<circle cx="22" cy="24" r="9" fill="#ffd35c"/><path d="M20 50h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 20 50z" fill="#fff"/>',
-  rain:'<path d="M18 38h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 18 38z" fill="#fff"/><g stroke="#bfe3ff" stroke-width="4" stroke-linecap="round"><path d="M22 45l-3 8M33 45l-3 8M44 45l-3 8"/></g>',
-  snow:'<path d="M18 38h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 18 38z" fill="#fff"/><g fill="#fff"><circle cx="21" cy="49" r="3"/><circle cx="32" cy="54" r="3"/><circle cx="43" cy="49" r="3"/></g>',
-  cold:'<path d="M18 44h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 18 44z" fill="#fff"/><path d="M14 54h36" stroke="#bfe3ff" stroke-width="4" stroke-linecap="round"/>'
+  sun:'<circle cx="32" cy="32" r="12" fill="#ffd76a"/><g stroke="#ffd35c" stroke-width="4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13.6 13.6l5 5M45.4 45.4l5 5M13.6 50.4l5-5M45.4 18.6l5-5"/></g>',
+  cloud:'<circle cx="22" cy="24" r="9" fill="#ffd76a"/><path d="M20 50h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 20 50z" fill="#d8f3ff"/>',
+  rain:'<path d="M18 38h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 18 38z" fill="#d8f3ff"/><g stroke="#bfe3ff" stroke-width="4" stroke-linecap="round"><path d="M22 45l-3 8M33 45l-3 8M44 45l-3 8"/></g>',
+  snow:'<path d="M18 38h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 18 38z" fill="#d8f3ff"/><g fill="#d8f3ff"><circle cx="21" cy="49" r="3"/><circle cx="32" cy="54" r="3"/><circle cx="43" cy="49" r="3"/></g>',
+  cold:'<path d="M18 44h26a10 10 0 0 0 0-20 14 14 0 0 0-26.5 4A8 8 0 0 0 18 44z" fill="#d8f3ff"/><path d="M14 54h36" stroke="#bfe3ff" stroke-width="4" stroke-linecap="round"/>'
 };
 function codeDesc(c){
   if (c === 0) return '맑음'; if (c <= 2) return '구름 조금'; if (c === 3) return '흐림';
@@ -171,7 +172,7 @@ function renderWeather(){
     .sort((x, y) => y.score - x.score).slice(0, LIMIT);
   $('wxList').innerHTML = list.length ? list.map(x => card(x.r, x.a, {wx:true})).join('')
     : `<div class="empty">지금 냉장고 재료로 바로 만들 수 있는 ${esc(cat)} 요리가 없어요.<br>
-       <a href="#fridge" style="color:var(--tomato);font-weight:700">냉장고에 재료 추가하기</a></div>`;
+       <a href="#fridge" style="color:var(--acc);font-weight:700">냉장고에 재료 추가하기</a></div>`;
 }
 
 /* ── 검색 ── */
@@ -206,7 +207,7 @@ function openRecipe(r){
         <div class="btns"><button class="pbtn" type="button" id="toCart">부족한 재료 장보기에 담기</button></div></div>`
     : `<div class="missbox" style="background:var(--leaf);color:#fff">필요한 재료가 모두 있어요. 바로 만들어 보세요!</div>`;
   $('dBox').innerHTML = `
-    <div class="hd"><div><h2 id="dTitle">${esc(r.name)}</h2><div class="meta">${esc(r.cat)} · ${r.t}분 · 난이도 ${'★'.repeat(r.lv)}${'☆'.repeat(3 - r.lv)}${r.w.includes(wxType) ? ' · 오늘 날씨에 딱' : ''}</div></div>
+    <div class="hd"><div><h2 id="dTitle">${esc(r.name)}</h2><div class="meta">${esc(r.cat)} · ${r.t}분 · ${LV[r.lv]}${r.w.includes(wxType) ? ' · 오늘 날씨에 딱' : ''}</div></div>
       <button class="ibtn" type="button" data-close aria-label="닫기">닫기</button></div>
     <div class="in">
       ${missHtml}
@@ -239,6 +240,46 @@ function renderCart(){
       <label><input type="checkbox" data-ck="${i}" ${c.d ? 'checked' : ''}><span>${esc(c.n)}${c.r ? `<br><small>${esc(c.r)}</small>` : ''}</span></label>
       <button class="xbtn" type="button" data-cx="${i}" aria-label="${esc(c.n)} 삭제">×</button></li>`).join('')
     : '<div class="empty">레시피에서 부족한 재료를 담으면 여기에 모여요.</div>';
+}
+
+/* ── 자동 저장 ── */
+let cloud = null, cloudReady = false, saveTimer = null;
+const hhmm = () => new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+function setSaved(txt, busy){ const el = $('saved'); el.textContent = txt; el.classList.toggle('ing', !!busy); }
+function autosave(){
+  setSaved('저장 중…', true);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    if (cloud && cloudReady){
+      try{ await cloud.set({fridge, pantry, cart, cat, at: Date.now()}); setSaved(`자동 저장됨 ${hhmm()}`); return; }
+      catch(e){ /* 계정 저장 실패 시 기기 저장으로 안내 */ }
+    }
+    setSaved(`이 기기에 자동 저장됨 ${hhmm()}`);
+  }, 600);
+}
+async function initCloud(){
+  if (typeof window.claude?.use !== 'function') return;
+  try{
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const ref = db.doc(`data/users/${id}/app`);
+    const snap = await Promise.race([ref.get(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 10000))]);
+    cloud = ref;
+    if (snap.exists){
+      const d = snap.data();
+      if (Array.isArray(d.fridge)) fridge = d.fridge.map(String);
+      if (Array.isArray(d.pantry)) pantry = d.pantry.map(String);
+      if (Array.isArray(d.cart)) cart = d.cart.map(c => ({n:String(c.n), r:String(c.r || ''), d:!!c.d}));
+      if (CATS.includes(d.cat)) cat = d.cat;
+      for (const k of SYNC) try{ localStorage.setItem('fr_'+k, JSON.stringify({fridge, pantry, cart, cat}[k])); }catch(e){}
+      renderAll();
+      setSaved(`불러옴 · ${d.at ? new Date(d.at).toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}) : ''} 저장본`);
+    } else {
+      setSaved('내 계정에 자동 저장 켜짐');
+    }
+    cloudReady = true;
+  }catch(e){ cloud = null; }
 }
 
 /* ── 공통 ── */
@@ -330,4 +371,6 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
 /* 시작 */
 route(); showWeather({type:seasonGuess(), temp:null, code:3, place:'위치 확인 중', desc:''});
 renderAll(); showInstall(); loadWeather(false);
+setSaved(store.get('fridge', null) ? '이 기기에 자동 저장 중' : '');
+initCloud();
 }
