@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 관리자 아이디 (talent.html 의 ADMIN_ID 와 같게)
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'admin@talent-check.app';
+    }
+
+    // 각 선생님은 자기 분반(자기 계정)의 데이터만 읽고 쓸 수 있음
+    // 관리자는 모든 분반을 읽고 쓸 수 있음
+    match /classes/{uid}/{rest=**} {
+      allow read, write: if request.auth != null
+        && (request.auth.uid == uid || isAdmin());
+    }
+  }
+}

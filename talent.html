@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>달란트 체크</title>
-<meta name="claude:search" content="교회학교 선생님이 분반 학생들의 주일 달란트를 체크하는 앱. 2027년 일요일 날짜를 고르고 학생마다 출석, 머릿돌, 주암송, 월암송, 헌금, 수업태도, 기타 점수를 빼기와 더하기 버튼으로 매깁니다. 항목마다 최대 점수가 있고 누적 점수가 보입니다. 출석부, 포인트 적립표와 비슷한 깔끔한 모바일 화면입니다.">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
@@ -79,20 +78,54 @@ main{padding:16px 12px 60px}
 .del.sure{background:var(--red);color:#fff}
 .note{color:var(--mute);font-size:13px;text-align:center;margin-top:18px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#141a2e;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:9}
+#auth{min-height:100vh;background:var(--main);padding:56px 12px 40px}
+.hero{color:#fff;text-align:center;margin-bottom:24px}
+.hero h1{font:400 40px/1.1 "Gowun Dodum",sans-serif}
+.hero p{opacity:.8;margin-top:6px}
+.tabs{display:flex;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
+.tabs button{flex:1;height:40px;border-radius:9px;color:var(--mute);font-weight:700}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.blk{display:block;width:100%;margin-bottom:10px}
+.btn:disabled{opacity:.6}
+.msg{color:var(--red);font-size:14px;text-align:center;min-height:1.4em}
 </style>
 </head>
 <body>
+<!-- 로그인 -->
+<section id="auth" class="hide">
+  <div class="wrap">
+    <div class="hero"><h1>달란트 체크</h1><p>교회학교 선생님용</p></div>
+    <div class="box">
+      <div class="tabs"><button id="tLogin" class="on">로그인</button><button id="tJoin">선생님 등록</button></div>
+      <form id="aF">
+        <input class="in blk" id="aId" placeholder="아이디 (영문·숫자)" autocomplete="username" autocapitalize="off" maxlength="20">
+        <input class="in blk" id="aPw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
+        <input class="in blk hide" id="aCls" placeholder="분반 이름 (예: 초등 3반)" maxlength="20">
+        <button class="btn blk" id="aBtn">로그인</button>
+      </form>
+      <div class="msg" id="aMsg"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 설정 안내 -->
+<section id="setup" class="hide"><div class="wrap"><div class="box" style="margin:40px 12px">
+  <h2>Firebase 설정이 필요해요</h2><p>talent.html 파일 안의 <b>FIREBASE_CONFIG</b> 부분에 Firebase 설정값을 붙여 넣어 주세요.</p>
+</div></div></section>
+
+<!-- 메인 -->
+<section id="app" class="hide">
 <header>
   <div class="wrap">
     <div class="bar">
-      <h1>달란트 체크<small id="sub">불러오는 중…</small></h1>
+      <h1>달란트 체크<small id="sub"></small></h1>
       <select id="cls" class="hide" aria-label="분반 선택"></select>
       <button class="tb hide" id="mgBtn">학생 관리</button>
+      <button class="tb" id="outBtn">로그아웃</button>
     </div>
     <div class="weeks" id="weeks"></div>
   </div>
 </header>
-
 <div class="wrap">
   <main id="view"><div class="empty">불러오는 중…</div></main>
   <main id="mg" class="hide">
@@ -109,16 +142,36 @@ main{padding:16px 12px 60px}
   </main>
   <p class="note">항목별 최대 점수: 출석 1 · 머릿돌 2 · 주암송 2 · 월암송 1 · 헌금 1 · 수업태도 2 · 기타 제한 없음</p>
 </div>
+</section>
 <div id="toast" class="hide"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ======================================================
+   ① Firebase 설정값 붙여넣기 (Firebase 콘솔 > 프로젝트 설정 > 내 앱)
+   ====================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
+/* ② 관리자 아이디: 이 아이디로 등록한 사람은 모든 반을 볼 수 있어요.
+      (firestore.rules 파일의 관리자 아이디와 똑같이 맞춰 주세요) */
+const ADMIN_ID = "admin";
+</script>
 <script>
 {
+const DOMAIN='talent-check.app';
 const ITEMS=[
   {k:'att',l:'출석',max:1},{k:'stone',l:'머릿돌',max:2},{k:'wv',l:'주암송',max:2},
   {k:'mv',l:'월암송',max:1},{k:'off',l:'헌금',max:1},{k:'att2',l:'수업태도',max:2},
   {k:'etc',l:'기타',max:Infinity}];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const show=id=>['auth','setup','app'].forEach(x=>$(x).classList.toggle('hide',x!==id));
 
 // 2027년 일요일
 const SUN=[];
@@ -128,15 +181,74 @@ const md=s=>({m:+s.slice(5,7),d:+s.slice(8,10)});
 const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
 let week=SUN.find(s=>s>=today)||SUN[SUN.length-1];
 
-let db=null,user=null,me=null,isAdmin=false,canW=true;
+let db=null,auth=null,me=null,myId='',isAdmin=false;
 let classes={},cid=null,students=[],weeks={},dirty={},mode='check';
-let unsubS=null,unsubW=null,loaded={cls:false,st:false,wk:false};
+let unsubC=null,unsubS=null,unsubW=null,loaded={st:false,wk:false};
 
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)};
-const canEditCls=c=>!!c&&((c===me&&canW)||isAdmin);
+const canEditCls=c=>!!c&&(c===me||isAdmin);
 const rec=(sid,w=week)=>((dirty[w]||weeks[w]||{})[sid])||{};
 const dayTot=r=>ITEMS.reduce((t,i)=>t+(+r[i.k]||0),0);
 const allTot=sid=>SUN.reduce((t,w)=>t+dayTot(rec(sid,w)),0);
+
+/* ---------- 로그인 / 등록 ---------- */
+let authMode='login';
+function authTab(m){authMode=m;$('tLogin').classList.toggle('on',m==='login');$('tJoin').classList.toggle('on',m==='join');
+  $('aCls').classList.toggle('hide',m==='login');$('aBtn').textContent=m==='login'?'로그인':'등록하기';$('aMsg').textContent='';
+  $('aPw').autocomplete=m==='login'?'current-password':'new-password'}
+$('tLogin').onclick=()=>authTab('login');$('tJoin').onclick=()=>authTab('join');
+const ERR={'auth/email-already-in-use':'이미 있는 아이디예요.','auth/weak-password':'비밀번호는 6자 이상이어야 해요.',
+  'auth/invalid-credential':'아이디 또는 비밀번호가 틀렸어요.','auth/wrong-password':'아이디 또는 비밀번호가 틀렸어요.',
+  'auth/user-not-found':'아이디 또는 비밀번호가 틀렸어요.','auth/too-many-requests':'시도가 너무 많아요. 잠시 후 다시 해 주세요.',
+  'auth/network-request-failed':'인터넷 연결을 확인해 주세요.'};
+let pendingClass=null;
+$('aF').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const id=$('aId').value.trim().toLowerCase(),pw=$('aPw').value,msg=$('aMsg');
+  if(!/^[a-z0-9_.-]{2,20}$/.test(id))return msg.textContent='아이디는 영문 소문자·숫자 2~20자로 해 주세요.';
+  if(pw.length<6)return msg.textContent='비밀번호는 6자 이상이어야 해요.';
+  const email=`${id}@${DOMAIN}`;
+  $('aBtn').disabled=true;msg.textContent='';
+  try{
+    if(authMode==='join'){
+      const cls=$('aCls').value.trim();
+      if(id!==ADMIN_ID&&!cls){$('aBtn').disabled=false;return msg.textContent='분반 이름을 입력해 주세요.'}
+      pendingClass=id===ADMIN_ID?null:cls;
+      await auth.createUserWithEmailAndPassword(email,pw);
+    }else await auth.signInWithEmailAndPassword(email,pw);
+  }catch(err){msg.textContent=ERR[err.code]||'잠시 후 다시 시도해 주세요. ('+(err.code||'error')+')';pendingClass=null}
+  $('aBtn').disabled=false;
+});
+$('outBtn').onclick=()=>{if(Object.keys(dirty).length&&!confirmLeave())return;auth.signOut()};
+function confirmLeave(){toast('저장 중이에요. 잠시 후 다시 눌러 주세요.');return false}
+
+async function onLogin(u){
+  me=u.uid;myId=(u.email||'').split('@')[0];isAdmin=myId===ADMIN_ID;
+  show('app');renderWeeks();
+  if(pendingClass){try{await db.doc(`classes/${me}`).set({name:pendingClass,tid:myId})}catch{toast('분반을 만들지 못했어요.')}pendingClass=null}
+  const t=setTimeout(()=>{if(!Object.keys(classes).length&&!cid)$('view').innerHTML='<div class="empty">연결이 늦어지고 있어요. 잠시만 기다려 주세요.</div>'},10000);
+  const onErr=()=>{clearTimeout(t);$('view').innerHTML='<div class="empty">데이터에 접근할 수 없어요.</div>'};
+  if(isAdmin){
+    unsubC=db.collection('classes').onSnapshot(snap=>{
+      clearTimeout(t);classes={};snap.docs.forEach(d=>{const x=d.data();classes[d.id]={name:String(x.name||'이름 없는 반'),tid:String(x.tid||'')}});
+      if(!cid||!classes[cid]){const k=sortedIds()[0];if(k)openClass(k);else{cid=null;$('weeks').classList.add('hide');$('view').innerHTML='<div class="empty">아직 등록된 분반이 없어요.<br>선생님들이 등록하면 여기에서 모두 볼 수 있어요.</div>'}}
+      renderClassPicker();
+    },onErr);
+  }else{
+    unsubC=db.doc(`classes/${me}`).onSnapshot(snap=>{
+      if(!snap.exists&&snap.metadata.fromCache)return;
+      clearTimeout(t);
+      if(!snap.exists){classes={};cid=null;renderClassPicker();$('weeks').classList.add('hide');renderRegister();return}
+      const x=snap.data();classes={[me]:{name:String(x.name||'이름 없는 반'),tid:myId}};
+      if(cid!==me)openClass(me);renderClassPicker();
+    },onErr);
+  }
+}
+function onLogout(){
+  [unsubC,unsubS,unsubW].forEach(f=>f&&f());unsubC=unsubS=unsubW=null;
+  me=null;cid=null;classes={};students=[];weeks={};dirty={};
+  $('aPw').value='';$('aCls').value='';authTab('login');show('auth');
+}
 
 /* ---------- 날짜 ---------- */
 function renderWeeks(){
@@ -147,7 +259,7 @@ function renderWeeks(){
 $('weeks').addEventListener('click',e=>{const b=e.target.closest('.wk');if(!b)return;week=b.dataset.w;renderWeeks();renderCheck()});
 
 /* ---------- 체크 화면 ---------- */
-function cardHTML(s,ro){
+function cardHTML(s){
   const r=rec(s.id);
   const its=ITEMS.map(i=>{const v=+r[i.k]||0,inf=i.max===Infinity;
     const c=v===0?'':(!inf&&v>=i.max)?'f':'p';
@@ -158,16 +270,14 @@ function cardHTML(s,ro){
   return `<div class="ch"><div class="nm">${esc(s.name)}</div><div class="sc"><b>${dayTot(r)}</b>점<br>누적 ${allTot(s.id)}</div></div><div class="its">${its}</div>`;
 }
 function renderCheck(){
-  if(mode!=='check')return;
+  if(mode!=='check'||!cid)return;
   const v=$('view');
-  if(!cid){return}
   if(!loaded.st||!loaded.wk){v.innerHTML='<div class="empty">불러오는 중…</div>';return}
-  const ro=!canEditCls(cid),{m,d}=md(week);
+  const {m,d}=md(week);
   const sum=students.reduce((t,s)=>t+dayTot(rec(s.id)),0);
   let h=`<div class="day"><h2>${m}월 ${d}일 주일</h2><span>반 합계 <b id="sum">${sum}</b></span></div>`;
-  if(ro)h+=`<div class="ro">보기 전용입니다. 이 분반은 담당 선생님만 수정할 수 있어요.</div>`;
-  if(!students.length)h+=`<div class="empty">아직 학생이 없어요.${ro?'':'<br>위쪽 <b>학생 관리</b>에서 학생을 추가해 주세요.'}</div>`;
-  h+=`<div class="${ro?'ro-mode':''}">`+students.map(s=>`<div class="card" id="c_${esc(s.id)}">${cardHTML(s,ro)}</div>`).join('')+'</div>';
+  if(!students.length)h+=`<div class="empty">아직 학생이 없어요.<br>위쪽 <b>학생 관리</b>에서 학생을 추가해 주세요.</div>`;
+  h+=students.map(s=>`<div class="card" id="c_${esc(s.id)}">${cardHTML(s)}</div>`).join('');
   v.innerHTML=h;
 }
 $('view').addEventListener('click',e=>{
@@ -181,7 +291,7 @@ $('view').addEventListener('click',e=>{
   if(!Object.keys(base[sid]).length)delete base[sid];
   dirty[w]=base;
   const s=students.find(x=>x.id===sid),card=$('c_'+sid);
-  if(card&&s)card.innerHTML=cardHTML(s,false);
+  if(card&&s)card.innerHTML=cardHTML(s);
   $('sum')&&($('sum').textContent=students.reduce((t,x)=>t+dayTot(rec(x.id)),0));
   queueSave(cid,w);
 });
@@ -195,20 +305,20 @@ async function flush(c,w){
   busy[w]=true;
   try{await db.doc(`classes/${c}/weeks/${w}`).set({s:data});
     if(dirty[w]===data&&c===cid){weeks[w]=data;delete dirty[w]}
-  }catch(err){toast(err&&err.code==='invalid_argument'?'수정 권한이 없어요.':'저장하지 못했어요. 잠시 후 다시 눌러 주세요.');
-    if(err&&err.code==='invalid_argument'){delete dirty[w];renderCheck()}}
+  }catch(err){toast(err&&err.code==='permission-denied'?'수정 권한이 없어요.':'저장하지 못했어요. 잠시 후 다시 눌러 주세요.');
+    if(err&&err.code==='permission-denied'){delete dirty[w];renderCheck()}}
   busy[w]=false;
 }
-addEventListener('beforeunload',e=>{if(Object.keys(dirty).length){e.preventDefault()}});
+addEventListener('beforeunload',e=>{if(Object.keys(dirty).length)e.preventDefault()});
 
 /* ---------- 분반 선택 / 구독 ---------- */
+const sortedIds=()=>Object.keys(classes).sort((a,b)=>classes[a].name.localeCompare(classes[b].name,'ko'));
 function renderClassPicker(){
-  const ids=Object.keys(classes).sort((a,b)=>a===me?-1:b===me?1:String(classes[a].name).localeCompare(classes[b].name,'ko'));
-  const sel=$('cls');
-  sel.innerHTML=ids.map(i=>`<option value="${esc(i)}"${i===cid?' selected':''}>${esc(classes[i].name)}${i===me?' (내 반)':''}</option>`).join('');
-  sel.classList.toggle('hide',ids.length<2&&!(ids.length===1&&ids[0]!==me));
+  const ids=sortedIds(),sel=$('cls');
+  sel.innerHTML=ids.map(i=>`<option value="${esc(i)}"${i===cid?' selected':''}>${esc(classes[i].name)}${classes[i].tid?' · '+esc(classes[i].tid):''}</option>`).join('');
+  sel.classList.toggle('hide',!isAdmin||!ids.length);
   $('mgBtn').classList.toggle('hide',!canEditCls(cid));
-  $('sub').textContent=cid&&classes[cid]?classes[cid].name+(cid===me?' · 내 반':' · 보기'):(classes[me]?'':'분반 등록');
+  $('sub').textContent=(isAdmin?'관리자':myId+' 선생님')+(cid&&classes[cid]?' · '+classes[cid].name:'');
 }
 $('cls').addEventListener('change',e=>openClass(e.target.value));
 $('mgBtn').addEventListener('click',()=>setMode(mode==='check'?'manage':'check'));
@@ -217,7 +327,7 @@ function openClass(c){
   if(c===cid)return;
   unsubS&&unsubS();unsubW&&unsubW();
   cid=c;students=[];weeks={};dirty={};loaded.st=loaded.wk=false;
-  setMode('check');renderClassPicker();renderCheck();
+  setMode('check');renderClassPicker();
   unsubS=db.collection(`classes/${c}/students`).orderBy('at').onSnapshot(snap=>{
     students=snap.docs.map(d=>({id:d.id,name:String(d.data().name||'')}));loaded.st=true;
     renderWeeks();renderCheck();renderManage();
@@ -228,13 +338,12 @@ function openClass(c){
   },()=>{loaded.wk=true;renderCheck()});
 }
 
-/* ---------- 분반 등록 ---------- */
+/* ---------- 분반 등록 (가입 때 못 만들었을 때) ---------- */
 function renderRegister(){
-  $('view').innerHTML=`<div class="box"><h2>내 분반 등록</h2><p>처음 오셨네요. 맡은 분반 이름을 입력해 주세요. 로그인한 Claude 계정이 선생님 아이디가 됩니다.</p>
-    <form class="row" id="regF"><input class="in" id="regN" placeholder="예: 초등 3반" maxlength="20" required><button class="btn">등록</button></form></div>
-    ${Object.keys(classes).length?'<p class="note">다른 선생님 분반은 위쪽 목록에서 볼 수 있어요.</p>':''}`;
+  $('view').innerHTML=`<div class="box"><h2>내 분반 등록</h2><p>맡은 분반 이름을 입력해 주세요.</p>
+    <form class="row" id="regF"><input class="in" id="regN" placeholder="예: 초등 3반" maxlength="20" required><button class="btn">등록</button></form></div>`;
   $('regF').addEventListener('submit',async e=>{e.preventDefault();const n=$('regN').value.trim();if(!n)return;
-    try{await db.doc(`classes/${me}`).set({name:n});}catch{toast('등록하지 못했어요. 이 페이지 수정 권한(Contributor 이상)이 필요해요.')}});
+    try{await db.doc(`classes/${me}`).set({name:n,tid:myId})}catch{toast('등록하지 못했어요.')}});
 }
 
 /* ---------- 학생 관리 ---------- */
@@ -242,7 +351,7 @@ function setMode(m){
   mode=m;$('view').classList.toggle('hide',m!=='check');$('mg').classList.toggle('hide',m!=='manage');
   $('weeks').classList.toggle('hide',m!=='check');
   $('mgBtn').textContent=m==='check'?'학생 관리':'체크하기';$('mgBtn').classList.toggle('on',m==='manage');
-  if(m==='manage'){$('rn').value=classes[cid]?.name||'';renderManage()}else renderCheck();
+  if(m==='manage'){$('rn').value=classes[cid]?.name||'';renderManage()}else{renderWeeks();renderCheck()}
 }
 function renderManage(){
   if(mode!=='manage')return;
@@ -263,30 +372,15 @@ $('stList').addEventListener('click',async e=>{
   try{await db.doc(`classes/${cid}/students/${b.dataset.s}`).delete()}catch{toast('삭제하지 못했어요.')}
 });
 $('rnBtn').addEventListener('click',async()=>{const n=$('rn').value.trim();if(!n)return;
-  try{await db.doc(`classes/${cid}`).set({name:n});toast('분반 이름을 바꿨어요.')}catch{toast('바꾸지 못했어요.')}});
+  try{await db.doc(`classes/${cid}`).update({name:n});toast('분반 이름을 바꿨어요.')}catch{toast('바꾸지 못했어요.')}});
 
 /* ---------- 시작 ---------- */
-renderWeeks();
-(async()=>{
-  const fail=setTimeout(()=>{if(!db)$('view').innerHTML='<div class="empty">연결이 늦어지고 있어요. 잠시만 기다려 주세요.</div>'},10000);
-  [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
-  clearTimeout(fail);
-  if(!db||!user){$('sub').textContent='';$('view').innerHTML='<div class="empty">로그인하고 이 페이지를 공유받은 사람만 볼 수 있어요.</div>';return}
-  me=await user.id();isAdmin=!!(await user.canEdit());const cw=await user.can('data.write');canW=cw!==false;
-  let first=true;
-  const t=setTimeout(()=>{if(first)$('view').innerHTML='<div class="empty">데이터를 아직 불러오지 못했어요. 잠시만 기다려 주세요.</div>'},10000);
-  db.collection('classes').onSnapshot(snap=>{
-    classes={};snap.docs.forEach(d=>{classes[d.id]={name:String(d.data().name||'이름 없는 반')}});
-    if(snap.metadata.fromCache&&first&&!classes[me])return; // 확인될 때까지 등록 화면 보류
-    if(first){first=false;clearTimeout(t)}
-    if(!cid||!classes[cid]){
-      if(classes[me])openClass(me);
-      else if(canW&&me){cid=null;renderClassPicker();$('weeks').classList.add('hide');renderRegister();return}
-      else{const k=Object.keys(classes)[0];if(k)openClass(k);else{$('view').innerHTML='<div class="empty">아직 등록된 분반이 없어요.</div>'}}
-    }
-    renderClassPicker();
-  },()=>{clearTimeout(t);$('view').innerHTML='<div class="empty">데이터에 접근할 수 없어요.</div>'});
-})();
+if(!FIREBASE_CONFIG.apiKey||!window.firebase){show('setup')}
+else{
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth=firebase.auth();db=firebase.firestore();
+  auth.onAuthStateChanged(u=>u?onLogin(u):onLogout());
+}
 }
 </script>
 </body>
