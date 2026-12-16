@@ -13,8 +13,10 @@ service cloud.firestore {
         && exists(secretPath(t))
         && get(memberPath()).data.h == get(secretPath(t)).data.h;
     }
-    // 관리자 아이디 (talent.html 의 ADMIN_ID 와 같게)
+    // 관리자 아이디 (talent/index.html 의 ADMIN_ID 와 같게)
     function isAdmin() { return loggedInAs('admin'); }
+    // 뷰어(보기 전용) 아이디 (talent/index.html 의 VIEWER_ID 와 같게)
+    function isViewer() { return loggedInAs('viewer'); }
 
     // 비밀번호(암호화된 값): 아무도 읽을 수 없음
     // 새 아이디 등록은 누구나, 비밀번호 변경은 관리자만
@@ -38,9 +40,10 @@ service cloud.firestore {
         && get(secretPath(request.resource.data.tid)).data.h == request.resource.data.h;
     }
 
-    // 분반 기록: 담당 선생님과 관리자만
+    // 분반 기록: 담당 선생님과 관리자는 읽고 쓰기, 뷰어는 읽기만
     match /classes/{t}/{rest=**} {
-      allow read, write: if loggedInAs(t) || isAdmin();
+      allow read: if loggedInAs(t) || isAdmin() || isViewer();
+      allow write: if loggedInAs(t) || isAdmin();
     }
   }
 }

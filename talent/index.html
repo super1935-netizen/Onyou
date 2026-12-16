@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>달란트 체크</title>
+<title>강릉교회 유초등부 달란트</title>
 <meta name="theme-color" content="#2448c9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="달란트">
+<meta name="apple-mobile-web-app-title" content="유초등부 달란트">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -67,6 +67,8 @@ main{padding:16px 12px 40px}
 .it .v small{font-size:11px;font-weight:500;opacity:.6;margin-left:1px}
 .pm{width:36px;height:36px;border-radius:50%;background:var(--card);color:var(--ink);font-size:20px;font-weight:900;line-height:1;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .pm:disabled{opacity:.3;cursor:default}
+.ro-mode .pm{display:none}
+.ro-mode .it{padding:10px 14px}
 .it.f .pm:disabled{opacity:.5}
 .sumBtn{display:block;width:100%;height:44px;margin-top:10px;border-radius:12px;background:var(--gold);color:#141a2e;font-weight:900;font-size:15px}
 .sumBtn.on{background:var(--gold2);color:var(--ink)}
@@ -130,7 +132,7 @@ main{padding:16px 12px 40px}
 <!-- 로그인 -->
 <section id="auth" class="hide">
   <div class="wrap">
-    <div class="hero"><h1>달란트 체크</h1><p>교회학교 선생님용</p></div>
+    <div class="hero"><img src="icons/icon-192.png" alt="" width="88" height="88" style="border-radius:22px;margin-bottom:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)"><h1>달란트 체크</h1><p>강릉교회 유초등부</p></div>
     <div class="box">
       <div class="tabs"><button id="tLogin" class="on">로그인</button><button id="tJoin">선생님 등록</button></div>
       <form id="aF">
@@ -198,6 +200,8 @@ const FIREBASE_CONFIG = {
 };
 /* 관리자 아이디 (firestore.rules 와 같게) */
 const ADMIN_ID = "admin";
+/* 뷰어(보기 전용) 아이디: 모든 반을 볼 수만 있음 */
+const VIEWER_ID = "viewer";
 </script>
 <script>
 {
@@ -227,7 +231,7 @@ const md=s=>({m:+s.slice(5,7),d:+s.slice(8,10)});
 const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
 let week=SUN.find(s=>s>=today)||SUN[SUN.length-1];
 
-let db=null,auth=null,uid=null,tid=null,isAdmin=false;
+let db=null,auth=null,uid=null,tid=null,isAdmin=false,isViewer=false,isAll=false;
 let classes={},counts={},cid=null,students=[],weeks={},dirty={},mode='check';
 let unsubC=null,unsubS=null,unsubW=null,loaded={st:false,wk:false};
 const canEdit=c=>!!c&&(c===tid||isAdmin);
@@ -250,7 +254,7 @@ function authTab(m){authMode=m;$('tLogin').classList.toggle('on',m==='login');$(
 $('tLogin').onclick=()=>authTab('login');$('tJoin').onclick=()=>authTab('join');
 
 function showLogin(msg){
-  stopAll();tid=null;isAdmin=false;
+  stopAll();tid=null;isAdmin=isViewer=isAll=false;
   $('aPw').value='';$('aCls').value='';authTab('login');
   try{$('aId').value=localStorage.getItem('talent_last_id')||''}catch{}
   $('aMsg').textContent=msg||'';show('auth');
@@ -300,18 +304,18 @@ async function resume(){
   await enter(m.data().tid,true);
 }
 async function enter(id,resuming){
-  tid=id;isAdmin=id===ADMIN_ID;
+  tid=id;isAdmin=id===ADMIN_ID;isViewer=id===VIEWER_ID;isAll=isAdmin||isViewer;
   try{localStorage.setItem('talent_last_id',id)}catch{}
   // 비밀번호가 바뀌었으면 접근이 막힘 → 다시 로그인
   try{
-    if(isAdmin)await db.collection('classes').limit(1).get();
+    if(isAll)await db.collection('classes').limit(1).get();
     else await db.doc(`classes/${id}`).get();
   }catch(err){
     if(denied(err)){try{await db.doc(`members/${uid}`).delete()}catch{}
       return showLogin(resuming?'비밀번호가 바뀌었어요. 새 비밀번호로 로그인해 주세요.':'')}
   }
-  show('app');$('rule').classList.toggle('hide',isAdmin&&!cid);
-  if(isAdmin){
+  show('app');$('rule').classList.toggle('hide',isAll&&!cid);
+  if(isAll){
     unsubC=db.collection('classes').onSnapshot(snap=>{
       classes={};snap.docs.forEach(d=>{const x=d.data();classes[d.id]={name:String(x.name||'이름 없는 반')}});
       loadCounts();if(!cid)renderAdmin();else renderHeader();
@@ -332,11 +336,11 @@ function stopAll(){[unsubC,unsubS,unsubW].forEach(f=>f&&f());unsubC=unsubS=unsub
 /* ================= 상단 ================= */
 function renderHeader(){
   const inCls=!!cid,name=cid&&classes[cid]?classes[cid].name:'';
-  $('backBtn').classList.toggle('hide',!(isAdmin&&inCls));
-  $('mgBtn').classList.toggle('hide',!inCls);
-  $('outBtn').classList.toggle('hide',isAdmin&&inCls);
-  if(isAdmin&&!inCls){$('ttl').textContent='관리자';$('sub').textContent='전체 분반 관리'}
-  else if(isAdmin){$('ttl').textContent=name;$('sub').textContent=`${cid} 선생님 반 · 관리자 보기`}
+  $('backBtn').classList.toggle('hide',!(isAll&&inCls));
+  $('mgBtn').classList.toggle('hide',!inCls||isViewer);
+  $('outBtn').classList.toggle('hide',isAll&&inCls);
+  if(isAll&&!inCls){$('ttl').textContent=isAdmin?'관리자':'보기 전용';$('sub').textContent=isAdmin?'전체 분반 관리':'전체 분반 보기'}
+  else if(isAll){$('ttl').textContent=name;$('sub').textContent=`${cid} 선생님 반 · ${isAdmin?'관리자 보기':'보기 전용'}`}
   else{$('ttl').textContent=name||'달란트 체크';$('sub').textContent=`${tid} 선생님`}
 }
 $('backBtn').onclick=goAdminHome;
@@ -357,10 +361,10 @@ async function loadCounts(){
 }
 let openPw=null;
 function renderAdmin(){
-  const ids=Object.keys(classes).filter(c=>c!==ADMIN_ID).sort((a,b)=>classes[a].name.localeCompare(classes[b].name,'ko'));
+  const ids=Object.keys(classes).filter(c=>c!==ADMIN_ID&&c!==VIEWER_ID).sort((a,b)=>classes[a].name.localeCompare(classes[b].name,'ko'));
   const total=ids.reduce((t,c)=>t+(counts[c]||0),0);
   const pwForm=c=>openPw===c?`<form class="pwf" data-pw="${esc(c)}">
-      <p class="d">${c===ADMIN_ID?'관리자':'<b>'+esc(c)+'</b> 선생님'}의 새 비밀번호를 입력하세요.</p>
+      <p class="d">${c===ADMIN_ID?'관리자':c===VIEWER_ID?'뷰어(보기 전용)':'<b>'+esc(c)+'</b> 선생님'}의 새 비밀번호를 입력하세요.</p>
       <div class="row"><input class="in" type="text" name="pw" placeholder="새 비밀번호 (4자 이상)" autocomplete="off"><button class="btn">저장</button></div></form>`:'';
   $('adm').innerHTML=`
     <div class="stats"><div class="stat"><span>분반</span><b>${ids.length}</b></div><div class="stat"><span>학생</span><b>${total}</b></div></div>
@@ -368,13 +372,16 @@ function renderAdmin(){
     ${ids.length?ids.map(c=>`<div class="cl">
       <h3>${esc(classes[c].name)}</h3>
       <p class="meta">선생님 아이디 <b>${esc(c)}</b> · 학생 ${counts[c]??'…'}명</p>
-      <div class="acts"><button class="btn" data-open="${esc(c)}">기록 보기</button>
-        <button class="btn sub" data-pwbtn="${esc(c)}">${openPw===c?'닫기':'비밀번호 변경'}</button></div>
+      <div class="acts"${isViewer?' style="grid-template-columns:minmax(0,1fr)"':''}><button class="btn" data-open="${esc(c)}">기록 보기</button>
+        ${isViewer?'':`<button class="btn sub" data-pwbtn="${esc(c)}">${openPw===c?'닫기':'비밀번호 변경'}</button>`}</div>
       ${pwForm(c)}</div>`).join(''):'<div class="box"><p class="d" style="margin:0">아직 등록된 분반이 없어요. 선생님들이 등록하면 여기에 나타나요.</p></div>'}
-    <p class="sec">관리자 계정</p>
+    ${isAdmin?`<p class="sec">계정 관리</p>
     <div class="cl"><h3>내 비밀번호</h3><p class="meta">관리자 아이디 <b>${esc(ADMIN_ID)}</b></p>
       <div class="acts" style="grid-template-columns:minmax(0,1fr)"><button class="btn sub" data-pwbtn="${esc(ADMIN_ID)}">${openPw===ADMIN_ID?'닫기':'비밀번호 변경'}</button></div>
-      ${pwForm(ADMIN_ID)}</div>`;
+      ${pwForm(ADMIN_ID)}</div>
+    <div class="cl"><h3>뷰어 계정</h3><p class="meta">보기 전용 아이디 <b>${esc(VIEWER_ID)}</b> · 모든 반을 볼 수만 있어요</p>
+      <div class="acts" style="grid-template-columns:minmax(0,1fr)"><button class="btn sub" data-pwbtn="${esc(VIEWER_ID)}">${openPw===VIEWER_ID?'닫기':'비밀번호 변경'}</button></div>
+      ${pwForm(VIEWER_ID)}</div>`:'<p class="note">보기 전용 계정이에요. 점수와 학생은 담당 선생님만 바꿀 수 있어요.</p>'}`;
   const f=$('adm').querySelector('.pwf input');f&&f.focus();
 }
 $('adm').addEventListener('click',e=>{
@@ -391,7 +398,7 @@ $('adm').addEventListener('submit',async e=>{
     await db.doc(`secrets/${t}`).set({h});
     if(t===ADMIN_ID)await db.doc(`members/${uid}`).set({tid:ADMIN_ID,h});  // 내 로그인 유지
     openPw=null;renderAdmin();
-    toast(t===ADMIN_ID?'관리자 비밀번호를 바꿨어요.':`${t} 선생님 비밀번호를 바꿨어요. 새 비밀번호를 알려 주세요.`);
+    toast(t===ADMIN_ID?'관리자 비밀번호를 바꿨어요.':t===VIEWER_ID?'뷰어 비밀번호를 바꿨어요.':`${t} 선생님 비밀번호를 바꿨어요. 새 비밀번호를 알려 주세요.`);
   }catch{toast('바꾸지 못했어요. 다시 해 주세요.');f.querySelector('button').disabled=false}
 });
 
@@ -449,8 +456,9 @@ function renderCheck(){
   const {m,d}=md(week);
   const sum=students.reduce((t,s)=>t+dayTot(rec(s.id)),0);
   let h=`${isMarket(week)?`<div class="mk">${m}월은 ${HN(halfOf(week))} 달란트 시장 달이에요. 학생 카드 아래 <b>합계 보기</b>를 누르세요.</div>`:''}<div class="day"><h2>${m}월 ${d}일 주일</h2><span>반 합계<b id="sum">${sum}</b></span></div>`;
-  if(!students.length)h+=`<div class="empty">아직 학생이 없어요.<br>위쪽 <b>학생 관리</b>에서 학생을 추가해 주세요.</div>`;
-  h+=students.map(s=>`<div class="card" id="c_${esc(s.id)}">${cardHTML(s)}</div>`).join('');
+  if(isViewer)h+=`<div class="mk">보기 전용이에요. 점수는 담당 선생님만 바꿀 수 있어요.</div>`;
+  if(!students.length)h+=`<div class="empty">아직 학생이 없어요.${isViewer?'':'<br>위쪽 <b>학생 관리</b>에서 학생을 추가해 주세요.'}</div>`;
+  h+=`<div class="${isViewer?'ro-mode':''}">`+students.map(s=>`<div class="card" id="c_${esc(s.id)}">${cardHTML(s)}</div>`).join('')+'</div>';
   v.innerHTML=h;
 }
 $('view').addEventListener('click',e=>{
