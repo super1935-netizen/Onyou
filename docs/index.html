@@ -166,6 +166,86 @@ ol.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-r
 .install .pbtn{min-height:44px}
 .toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+
+/* 주의할 재료 */
+.alert{background:light-dark(#e9f7f1,#14302a);border-radius:18px;padding:14px 16px;margin-top:4px}
+.alert b{display:block;font-family:Jua,'Noto Sans KR';font-weight:400;font-size:20px;color:var(--leaf)}
+.alert span{font-size:13px;color:var(--sub)}
+.alert.on{background:light-dark(#fff1ec,#3a1f17)}
+.alert.on b{color:var(--miss)}
+.achips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.achip{border:0;background:var(--card);border-radius:999px;padding:6px 12px;font-size:14px;min-height:36px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.achip i{font-style:normal;font-weight:700;font-size:12px;margin-left:4px;color:var(--sub)}
+.achip.warn i{color:#d97706}.achip.bad i{color:var(--miss)}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tool{text-align:left;background:var(--frost);border:0;border-radius:16px;padding:12px 14px;min-height:60px}
+.tool b{display:block;font-size:15px}.tool small{font-size:12px;color:var(--sub)}
+.loc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--chip);border-radius:14px;padding:4px;margin:16px 0 8px}
+.loc button{border:0;background:none;border-radius:10px;min-height:42px;font-size:14px;font-weight:700;color:var(--sub)}
+.loc button b{color:var(--acc);font-weight:700}
+.loc button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.flist,.clist,.loglist,.mslots{list-style:none;padding:0;margin:0}
+.flist li button,.clist li button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;min-height:64px}
+.fi{flex:none;width:44px;height:44px;border-radius:14px;background:var(--chip);display:grid;place-items:center;font-size:24px}
+.fn{flex:1}.fn b{display:block;font-size:16px}.fn small{font-size:12px;color:var(--sub)}
+.dd{font-size:13px;font-weight:700;color:var(--sub);white-space:nowrap}
+.dd.warn{color:#d97706}.dd.bad{color:var(--miss)}
+.go{color:var(--sub);font-size:20px}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px}
+.pick button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg3 button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:48px;font-weight:700}
+.seg3 button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.qty{display:flex;align-items:center;gap:16px}.qty b{font-size:20px;min-width:50px;text-align:center}.qty .gbtn{width:48px;font-size:22px}
+.warnb{color:var(--miss)}
+.loglist li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.loglist .lt{font-size:12px;font-weight:700;flex:none;width:52px}
+.loglist b{flex:1;font-weight:500}.loglist small{color:var(--sub);font-size:12px}
+/* 현황 */
+.scard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;margin-bottom:12px}
+.scard h3{font-size:19px;margin:0 0 2px}
+.scard>small,.scard small{color:var(--sub);font-size:13px}
+.scard .big{font-family:Jua;font-size:40px;line-height:1.1;margin:2px 0 10px}
+.two,.three{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.two>*,.three>*{background:var(--chip);border:0;border-radius:14px;padding:12px;text-align:left}
+.two b,.three b{display:block;font-family:Jua;font-weight:400;font-size:24px;color:var(--sub)}
+b.w{color:#d97706!important}b.r{color:var(--miss)!important}b.g{color:var(--leaf)!important}.three b{color:var(--ink)}
+.sbar{display:flex;height:12px;border-radius:8px;overflow:hidden;margin:12px 0 8px;gap:2px}
+.sbar i{display:block;height:100%}
+.legend{list-style:none;padding:0;margin:0}
+.legend li{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:15px}
+.legend li span{width:10px;height:10px;border-radius:50%}
+.legend b{margin-left:auto}.legend small{width:42px;text-align:right}
+.hm-m,.hm{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;margin-top:10px}
+.hm-m span{font-size:11px;color:var(--sub);white-space:nowrap}
+.hm{grid-template-rows:repeat(7,auto);margin-top:4px}
+.hm i,.hm-l i{display:block;aspect-ratio:1;border-radius:3px}
+.h0{background:var(--chip)}.h1{background:#bcd9fb}.h2{background:#6fa8ef}.h3{background:#1f7ae0}.hx{background:transparent}
+.hm-l{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:12px;color:var(--sub);margin-top:8px}
+.hm-l i{width:12px}
+.tip{background:var(--chip);border-radius:12px;padding:10px 12px;font-size:14px;margin:12px 0 0}
+/* 식단 */
+.mhead{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.mhead h2{font-size:24px;flex:1;text-align:center}
+.mhead .gbtn{min-width:44px}
+.legend2{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--sub);margin-bottom:8px}
+.legend2 span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:4px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px 6px;margin-bottom:12px}
+.cal .wd{text-align:center;font-size:13px;color:var(--sub);padding:4px 0}
+.cal button{border:0;background:none;border-radius:12px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
+.cal button span{font-size:15px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
+.cal .sun,.cal .sun span{color:#e11d48}.cal .sat,.cal .sat span{color:var(--acc)}
+.cal button.tod span{background:var(--acc);color:#fff}
+.cal button.sel{background:var(--chip)}
+.cal em{display:flex;gap:2px;min-height:6px}.cal em i{width:6px;height:6px;border-radius:50%}
+.mslots li{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mslots .ms{flex:none;width:40px;font-weight:700;font-size:14px;padding-top:6px}
+.mslots .me{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.mslots .me small{color:var(--sub);padding-top:6px}
+#mSlotSeg{padding:12px 0 8px}
+#mSlotSeg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (min-width:700px){.top h1{font-size:30px}}
 .more{display:block;width:100%;margin-top:10px;border:1px solid var(--line);background:none;border-radius:12px;min-height:44px;font-size:14px;font-weight:700;color:var(--sub)}
@@ -195,42 +275,54 @@ ol.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-r
  <!-- 냉장고 -->
  <section id="fridge">
   <div id="installBox"></div>
+  <div class="alert" id="alert"></div>
   <button class="family" type="button" id="famBtn"><span class="dot" id="famDot"></span><span><b id="famTitle">가족과 함께 쓰기</b><small id="famSub">배우자와 냉장고·장보기 목록을 실시간으로 공유해요</small></span><span class="go" aria-hidden="true">›</span></button>
   <div class="h2row"><h2>내 냉장고</h2><span class="n" id="fCount"></span><span class="saved" id="saved" aria-live="polite"></span></div>
   <form class="field" id="fForm" autocomplete="off">
-   <input id="fInput" placeholder="예) 계란, 김치, 양파, 두부" aria-label="냉장고 재료 입력" enterkeyhint="done">
-   <button class="pbtn" type="submit">추가</button>
+   <input id="fInput" placeholder="재료 이름 직접 입력 (예: 계란, 두부)" aria-label="냉장고 재료 입력" enterkeyhint="done">
+   <button class="pbtn" type="submit">담기</button>
   </form>
-  <p class="note">쉼표나 띄어쓰기로 여러 개를 한 번에 넣을 수 있어요.</p>
-  <div class="chips" id="fChips"></div>
+  <div class="tools">
+   <button class="tool" type="button" id="catBtn"><b>카테고리로 담기</b><small>육류 · 채소 · 유제품 외</small></button>
+   <button class="tool" type="button" id="logBtn"><b>최근 활동</b><small>담고 · 먹고 · 버린 기록</small></button>
+  </div>
+  <div class="loc" role="tablist" id="locSeg"></div>
+  <ul class="flist" id="fList"></ul>
+  <div class="h2row"><h2>자주 담는 재료</h2></div>
   <div class="chips quick" id="quick" aria-label="자주 쓰는 재료"></div>
   <details class="pantry">
    <summary>기본 양념 선반 (가진 양념 체크)</summary>
    <div class="pchips" id="pantry"></div>
   </details>
+ </section>
 
-  <div class="h2row"><h2>지금 바로 만들 수 있어요</h2><span class="n" id="readyN"></span></div>
+ <!-- 레시피 -->
+ <section id="weather">
+  <form class="field" id="sForm" autocomplete="off" role="search">
+   <input id="sInput" type="search" placeholder="만들고 싶은 요리나 재료 검색 (예: 카레, 감자)" aria-label="레시피 검색" enterkeyhint="search">
+   <button class="pbtn" type="submit">검색</button>
+  </form>
+  <div id="sOut" style="margin-top:12px"></div>
+  <div class="wxhead" style="margin-top:18px"><h2 id="wxTitle">오늘의 추천 요리</h2><p id="wxSub"></p></div>
+  <div class="seg" role="tablist" id="seg"></div>
+  <div class="grid" id="wxList"></div>
+  <div class="h2row"><h2>바로 만들 수 있어요</h2><span class="n" id="readyN"></span></div>
   <div class="grid" id="ready"></div><button class="more" type="button" id="readyMore" hidden></button>
   <div class="h2row"><h2>1~2가지만 더 있으면 돼요</h2><span class="n" id="almostN"></span></div>
   <div class="grid" id="almost"></div><button class="more" type="button" id="almostMore" hidden></button>
  </section>
 
- <!-- 날씨 추천 -->
- <section id="weather">
-  <div class="wxhead"><h2 id="wxTitle">오늘의 추천 요리</h2><p id="wxSub"></p></div>
-  <div class="seg" role="tablist" id="seg"></div>
-  <div class="grid" id="wxList"></div>
- </section>
-
- <!-- 검색 -->
- <section id="search">
-  <div class="h2row" style="margin-top:4px"><h2>레시피 검색</h2></div>
-  <form class="field" id="sForm" autocomplete="off" role="search">
-   <input id="sInput" type="search" placeholder="만들고 싶은 요리나 재료 (예: 카레, 감자)" aria-label="레시피 검색" enterkeyhint="search">
-   <button class="pbtn" type="submit">검색</button>
-  </form>
-  <p class="note">검색한 레시피를 누르면 냉장고에 없는 재료를 알려드려요.</p>
-  <div id="sOut" style="margin-top:14px"></div>
+ <!-- 식단 캘린더 -->
+ <section id="meals">
+  <div class="mhead"><button class="gbtn" type="button" id="mPrev" aria-label="이전 달">‹</button><h2 id="mTitle"></h2><button class="gbtn" type="button" id="mNext" aria-label="다음 달">›</button><button class="gbtn" type="button" id="mToday">오늘</button></div>
+  <div class="legend2"><span style="--c:#3b82f6">아침</span><span style="--c:#f59e0b">점심</span><span style="--c:#8b5cf6">저녁</span><span style="--c:#14a37a">외식</span><span style="--c:#e11d48">배달</span></div>
+  <div class="cal" id="mCal"></div>
+  <div class="scard"><h3 id="mDayTitle"></h3>
+   <ul class="mslots" id="mSlots"></ul>
+   <div class="pchips" id="mSlotSeg"></div>
+   <form class="field" id="mForm" autocomplete="off"><input id="mInput" placeholder="무엇을 먹었나요? (예: 김치찌개)" aria-label="식단 기록"><button class="pbtn" type="submit">기록</button></form>
+  </div>
+  <div class="scard" id="mReport"></div>
  </section>
 
  <!-- 장보기 -->
@@ -247,13 +339,20 @@ ol.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-r
    <button class="gbtn" type="button" id="cClear">전체 비우기</button>
   </div>
  </section>
+
+ <!-- 재료 현황 -->
+ <section id="stats">
+  <div class="h2row" style="margin-top:4px"><h2>재료 현황</h2></div>
+  <div id="statsBox"></div>
+ </section>
 </main>
 
 <nav class="tabs" aria-label="메뉴">
  <a href="#fridge" data-t="fridge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 6v1.5M8.5 13v3"/></svg>냉장고</a>
- <a href="#weather" data-t="weather"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="3.5"/><path d="M9 2v1.5M2 9h1.5M4 4l1 1M14 4l-1 1"/><path d="M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.5 1.5A2.8 2.8 0 0 0 8 20z"/></svg>날씨 추천</a>
- <a href="#search" data-t="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>검색</a>
+ <a href="#weather" data-t="weather"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.5h12v5.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M6.5 13.5a4 4 0 1 1 2.2-7.3 4 4 0 0 1 6.6 0 4 4 0 1 1 2.2 7.3"/></svg>레시피</a>
+ <a href="#meals" data-t="meals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>식단</a>
  <a href="#cart" data-t="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>장보기<span class="badge" id="cBadge" hidden></span></a>
+ <a href="#stats" data-t="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>현황</a>
 </nav>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="dTitle">
@@ -263,6 +362,7 @@ ol.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-r
 <div class="toast" id="toast" role="status"></div>
 
 <script src="recipes.js"></script>
+<script src="foods.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
