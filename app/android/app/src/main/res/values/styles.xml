@@ -19,4 +19,8 @@
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
     </style>
+    <style name="WidgetDialog" parent="Theme.AppCompat.Light.Dialog">
+        <item name="colorAccent">#0B8A86</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
 </resources>

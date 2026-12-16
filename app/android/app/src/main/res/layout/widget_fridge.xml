@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="10dp" android:background="@drawable/widget_bg">
+
+    <LinearLayout android:id="@+id/w_recipe_box" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="vertical" android:background="@drawable/widget_card"
+        android:paddingStart="14dp" android:paddingEnd="10dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/w_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:text="오늘의 추천" android:textColor="#08706D" android:textSize="12sp" android:textStyle="bold"/>
+            <TextView android:id="@+id/w_next" android:layout_width="wrap_content" android:layout_height="28dp"
+                android:text="다음 ›" android:textColor="#08706D" android:textSize="13sp" android:textStyle="bold"
+                android:gravity="center" android:paddingStart="12dp" android:paddingEnd="12dp" android:background="@drawable/widget_btn2"/>
+        </LinearLayout>
+        <TextView android:id="@+id/w_recipe" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="앱을 한 번 열어주세요" android:textColor="#1F2A2C" android:textSize="19sp" android:textStyle="bold"
+            android:maxLines="1" android:ellipsize="end" android:layout_marginTop="2dp"/>
+        <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="" android:textColor="#5A6D6C" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/w_cart" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="장보기 목록이 비어 있어요" android:textColor="#1F2A2C" android:textSize="13sp"
+            android:maxLines="2" android:ellipsize="end" android:paddingStart="4dp" android:paddingEnd="8dp"/>
+        <TextView android:id="@+id/w_add" android:layout_width="wrap_content" android:layout_height="36dp"
+            android:text="+ 장보기" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"
+            android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp" android:background="@drawable/widget_btn"/>
+    </LinearLayout>
+</LinearLayout>

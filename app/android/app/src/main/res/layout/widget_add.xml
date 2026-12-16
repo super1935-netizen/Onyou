@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="20dp" android:minWidth="300dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="🛒 장보기에 담기" android:textSize="18sp" android:textStyle="bold" android:textColor="#1F2A2C"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:text="여러 개는 쉼표로 나눠요 (예: 우유, 계란)" android:textSize="13sp" android:textColor="#5A6D6C"/>
+    <EditText android:id="@+id/a_input" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:hint="재료 이름" android:inputType="text"
+        android:imeOptions="actionDone" android:singleLine="true" android:textSize="17sp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="end" android:layout_marginTop="12dp">
+        <Button android:id="@+id/a_cancel" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="취소" style="?android:attr/buttonBarButtonStyle"/>
+        <Button android:id="@+id/a_ok" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="담기" android:textColor="#0B8A86" android:textStyle="bold" style="?android:attr/buttonBarButtonStyle"/>
+    </LinearLayout>
+</LinearLayout>

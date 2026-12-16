@@ -686,7 +686,7 @@ function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'
 function renderAll(){
   renderFridge(); renderRecipeLists(); renderWeather(); renderCart(); renderMeals(); renderStats();
   if ($('sInput').value) doSearch($('sInput').value, false);
-  reopen();
+  reopen(); widgetPush();
 }
 function reopen(){
   if (!sheetKind) return;
@@ -808,6 +808,38 @@ route(); showWeather({type:seasonGuess(), temp:null, code:3, place:'위치 확�
 renderAll(); showInstall(); loadWeather(false);
 setSaved(store.get('fridge', null) ? '이 기기에 자동 저장 중' : '');
 initCloud();
+/* ── 안드로이드 홈 화면 위젯 ── */
+const WCAT = {'한식':'🍲','양식':'🍝','일식':'🍣','중식':'🥟','분식':'🍢'};
+let wTimer = null;
+const hasWidget = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
+function widgetPush(){
+  if (!hasWidget()) return;
+  clearTimeout(wTimer);
+  wTimer = setTimeout(() => {
+    const fit = r => (r.w.includes(wxType) ? 10 : 0) + (r.w[0] === wxType ? 3 : 0);
+    const all = R.map(r => ({r, a: analyze(r)})).filter(x => x.a.have > 0);
+    const ready = all.filter(x => !x.a.miss.length).sort((x, y) => fit(y.r) - fit(x.r) || y.a.have - x.a.have);
+    const near = all.filter(x => x.a.miss.length === 1).sort((x, y) => fit(y.r) - fit(x.r));
+    const pick = ready.slice(0, 12).concat(ready.length < 6 ? near.slice(0, 6 - ready.length) : []);
+    const recipes = pick.map(x => ({id: x.r.id, name: x.r.name, e: WCAT[x.r.cat] || '🍳',
+      sub: `${x.r.cat} · ${x.r.t}분 · ${x.a.miss.length ? x.a.miss[0].n + ' 부족' : '바로 가능'}`}));
+    const items = cart.filter(c => !c.d).map(c => c.n);
+    window.Capacitor.nativePromise('Widget', 'update', {recipes, cart: items, title: ready.length ? '지금 만들 수 있어요' : '재료 1개만 더 있으면'}).catch(() => {});
+  }, 400);
+}
+async function widgetTake(){
+  if (!hasWidget()) return;
+  try{
+    const r = await window.Capacitor.nativePromise('Widget', 'take', {});
+    const pend = Array.isArray(r.pending) ? r.pending : [];
+    let n = 0;
+    for (const v of pend){ if (v && !cart.some(c => norm(c.n) === norm(v) && !c.d)){ cart.unshift({n: String(v), r:'', d:false}); n++; } }
+    if (n){ store.set('cart', cart); renderAll(); toast(`위젯에서 ${n}가지를 장보기에 담았어요`); }
+    if (r.open){ const rc = R.find(x => x.id === r.open); if (rc){ location.hash = 'weather'; openRecipe(rc); } }
+  }catch(e){}
+}
+document.addEventListener('widgetsync', widgetTake);
+widgetTake(); widgetPush();
 $('famBtn').addEventListener('click', openFam);
 renderFam();
 if (house) famConnect(house, 'resume');

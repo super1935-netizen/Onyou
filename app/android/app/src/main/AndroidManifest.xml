@@ -33,6 +33,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <activity
+            android:name=".WidgetAddActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=".widgetadd"
+            android:theme="@style/WidgetDialog"
+            android:windowSoftInputMode="stateVisible" />
+
+        <receiver android:name=".FridgeWidget" android:exported="false" android:label="냉장고 레시피">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/fridge_widget_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->
