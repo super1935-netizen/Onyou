@@ -23,6 +23,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Android SDK 라이선스 동의
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -55,11 +59,11 @@ jobs:
         run: |
           chmod +x gradlew
           if [ "$SIGNED" = "yes" ]; then
-            ./gradlew assembleRelease --no-daemon
+            for i in 1 2 3 4; do ./gradlew assembleRelease --no-daemon && break; echo "재시도 $i (Maven 서버 혼잡)"; sleep $((i * 45)); done
             cp app/build/outputs/apk/release/app-release.apk ../../fridge-recipe.apk
           else
             unset ANDROID_KEYSTORE_FILE
-            ./gradlew assembleDebug --no-daemon
+            for i in 1 2 3 4; do ./gradlew assembleDebug --no-daemon && break; echo "재시도 $i (Maven 서버 혼잡)"; sleep $((i * 45)); done
             cp app/build/outputs/apk/debug/app-debug.apk ../../fridge-recipe.apk
           fi
 
