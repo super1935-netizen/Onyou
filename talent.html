@@ -25,6 +25,7 @@ header{position:sticky;top:0;z-index:5;background:var(--main);color:#fff}
 .bar h1{font:400 26px/1.1 "Gowun Dodum",sans-serif;flex:1}
 .bar h1 small{display:block;font:500 13px/1.4 "Noto Sans KR",sans-serif;opacity:.8;margin-top:3px}
 .bar .tb{height:40px;padding:0 14px;border-radius:20px;background:rgba(255,255,255,.16);font-size:14px;font-weight:700;color:#fff}
+.bar .tb.sure{background:var(--red);color:#fff}
 .bar .tb.on{background:#fff;color:var(--main)}
 #cls{height:40px;border-radius:20px;border:0;padding:0 12px;background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:700;max-width:150px}
 #cls option{color:#141a2e}
@@ -219,11 +220,19 @@ $('aF').addEventListener('submit',async e=>{
   }catch(err){msg.textContent=ERR[err.code]||'잠시 후 다시 시도해 주세요. ('+(err.code||'error')+')';pendingClass=null}
   $('aBtn').disabled=false;
 });
-$('outBtn').onclick=()=>{if(Object.keys(dirty).length&&!confirmLeave())return;auth.signOut()};
-function confirmLeave(){toast('저장 중이에요. 잠시 후 다시 눌러 주세요.');return false}
+// 로그아웃은 실수로 누르지 않게 두 번 눌러야 함 (다시 들어오려면 비밀번호가 필요하므로)
+$('outBtn').onclick=()=>{
+  const b=$('outBtn');
+  if(Object.keys(dirty).length)return toast('저장 중이에요. 잠시 후 다시 눌러 주세요.');
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말 로그아웃';
+    toast('로그아웃하면 다시 들어올 때 비밀번호가 필요해요.');
+    setTimeout(()=>{b.classList.remove('sure');b.textContent='로그아웃'},3500);return}
+  auth.signOut();
+};
 
 async function onLogin(u){
   me=u.uid;myId=(u.email||'').split('@')[0];isAdmin=myId===ADMIN_ID;
+  try{localStorage.setItem('talent_last_id',myId)}catch{}
   show('app');renderWeeks();
   if(pendingClass){try{await db.doc(`classes/${me}`).set({name:pendingClass,tid:myId})}catch{toast('분반을 만들지 못했어요.')}pendingClass=null}
   const t=setTimeout(()=>{if(!Object.keys(classes).length&&!cid)$('view').innerHTML='<div class="empty">연결이 늦어지고 있어요. 잠시만 기다려 주세요.</div>'},10000);
@@ -247,7 +256,7 @@ async function onLogin(u){
 function onLogout(){
   [unsubC,unsubS,unsubW].forEach(f=>f&&f());unsubC=unsubS=unsubW=null;
   me=null;cid=null;classes={};students=[];weeks={};dirty={};
-  $('aPw').value='';$('aCls').value='';authTab('login');show('auth');
+  $('aPw').value='';$('aCls').value='';authTab('login');try{$('aId').value=localStorage.getItem('talent_last_id')||''}catch{}show('auth');
 }
 
 /* ---------- 날짜 ---------- */
@@ -379,6 +388,8 @@ if(!FIREBASE_CONFIG.apiKey||!window.firebase){show('setup')}
 else{
   firebase.initializeApp(FIREBASE_CONFIG);
   auth=firebase.auth();db=firebase.firestore();
+  // 한 번 로그인하면 이 기기·브라우저에서 계속 로그인 상태 유지
+  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
   auth.onAuthStateChanged(u=>u?onLogin(u):onLogout());
 }
 }
