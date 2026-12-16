@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>달란트 체크</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: #f4f5f7; color: #222; max-width: 560px; margin: 0 auto; min-height: 100vh;
+  }
+  button { font: inherit; cursor: pointer; border: none; }
+  input { font: inherit; }
+  .hidden { display: none !important; }
+
+  /* 로그인 */
+  #auth { padding: 60px 24px; }
+  #auth h1 { text-align: center; font-size: 1.6rem; margin-bottom: 6px; }
+  #auth p.sub { text-align: center; color: #888; margin-bottom: 28px; font-size: .9rem; }
+  .tabs { display: flex; background: #e6e8eb; border-radius: 10px; padding: 4px; margin-bottom: 18px; }
+  .tabs button { flex: 1; padding: 10px; border-radius: 8px; background: none; color: #666; font-weight: 600; }
+  .tabs button.on { background: #fff; color: #222; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .field { width: 100%; padding: 14px; border: 1px solid #d5d8dc; border-radius: 10px; margin-bottom: 10px; background: #fff; font-size: 1rem; }
+  .btn { width: 100%; padding: 14px; border-radius: 10px; background: #3b6ef5; color: #fff; font-weight: 700; font-size: 1rem; }
+  .msg { color: #e5484d; font-size: .85rem; min-height: 1.2em; margin-top: 8px; text-align: center; }
+
+  /* 상단 */
+  header { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #e3e5e8; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; }
+  .top .who { font-weight: 700; }
+  .top .who small { color: #888; font-weight: 400; margin-left: 4px; }
+  .top .links button { background: none; color: #3b6ef5; font-size: .9rem; margin-left: 12px; }
+  .weeks { display: flex; gap: 6px; overflow-x: auto; padding: 0 12px 12px; scrollbar-width: none; }
+  .weeks::-webkit-scrollbar { display: none; }
+  .week { flex: none; padding: 8px 12px; border-radius: 20px; background: #eef0f3; color: #555; font-size: .9rem; font-weight: 600; }
+  .week.on { background: #3b6ef5; color: #fff; }
+  .week .m { font-size: .7rem; display: block; line-height: 1; opacity: .7; }
+
+  /* 학생 카드 */
+  main { padding: 12px; }
+  .date-title { font-size: 1.05rem; font-weight: 700; margin: 4px 4px 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  .date-title span { color: #888; font-size: .85rem; font-weight: 400; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .name { font-weight: 700; font-size: 1.1rem; }
+  .score { font-size: .85rem; color: #888; }
+  .score b { color: #3b6ef5; font-size: 1.15rem; margin-right: 2px; }
+  .items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .item { padding: 10px 4px 8px; border-radius: 10px; background: #f1f2f4; color: #666; text-align: center; font-size: .88rem; font-weight: 600; transition: background .12s; }
+  .item .dots { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+  .item .dot { width: 9px; height: 9px; border-radius: 50%; background: #d3d6db; }
+  .item.part { background: #e3ebff; color: #3b6ef5; }
+  .item.full { background: #3b6ef5; color: #fff; }
+  .item.full .dot, .item.part .dot.f { background: #ffd43b; }
+  .item.part .dot { background: #b9c9f5; }
+  .etc { grid-column: span 3; display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 10px; background: #f1f2f4; font-size: .88rem; font-weight: 600; color: #666; }
+  .etc.has { background: #fff4d6; color: #9a6b00; }
+  .etc .ctl { display: flex; align-items: center; gap: 10px; }
+  .etc .ctl button { width: 34px; height: 34px; border-radius: 50%; background: #fff; font-size: 1.2rem; font-weight: 700; color: #444; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .etc .ctl .v { min-width: 22px; text-align: center; font-size: 1.05rem; }
+  .empty { text-align: center; color: #999; padding: 50px 0; line-height: 1.7; }
+
+  /* 학생 관리 */
+  .add-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .add-row .field { margin: 0; }
+  .add-row .btn { width: auto; padding: 0 20px; white-space: nowrap; }
+  .st-row { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 8px; }
+  .st-row .total { color: #888; font-size: .85rem; margin-left: 6px; }
+  .st-row button { background: #fdecec; color: #e5484d; padding: 6px 12px; border-radius: 8px; font-size: .85rem; }
+  .help { color: #888; font-size: .82rem; margin: 6px 4px 12px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- 로그인 / 가입 -->
+<section id="auth">
+  <h1>📖 달란트 체크</h1>
+  <p class="sub">교회학교 선생님용</p>
+  <div class="tabs">
+    <button id="tLogin" class="on" onclick="authTab('login')">로그인</button>
+    <button id="tJoin" onclick="authTab('join')">선생님 등록</button>
+  </div>
+  <input class="field" id="aId" placeholder="아이디" autocomplete="username">
+  <input class="field" id="aPw" type="password" placeholder="비밀번호" autocomplete="current-password">
+  <input class="field hidden" id="aClass" placeholder="분반 이름 (예: 초등 3반)">
+  <button class="btn" id="aBtn" onclick="authSubmit()">로그인</button>
+  <div class="msg" id="aMsg"></div>
+</section>
+
+<!-- 메인 -->
+<section id="app" class="hidden">
+  <header>
+    <div class="top">
+      <div class="who" id="who"></div>
+      <div class="links">
+        <button id="modeBtn" onclick="toggleMode()">학생 관리</button>
+        <button onclick="logout()">로그아웃</button>
+      </div>
+    </div>
+    <div class="weeks" id="weeks"></div>
+  </header>
+
+  <main id="checkView"></main>
+
+  <main id="manageView" class="hidden">
+    <div class="add-row">
+      <input class="field" id="newName" placeholder="학생 이름" onkeydown="if(event.key==='Enter')addStudent()">
+      <button class="btn" onclick="addStudent()">추가</button>
+    </div>
+    <div id="stList"></div>
+  </main>
+</section>
+
+<script>
+  /* ===== 항목 & 최대 점수 ===== */
+  const ITEMS = [
+    { key: 'att',   label: '출석',     max: 1 },
+    { key: 'stone', label: '머릿돌',   max: 2 },
+    { key: 'wv',    label: '주암송',   max: 2 },
+    { key: 'mv',    label: '월암송',   max: 1 },
+    { key: 'off',   label: '헌금',     max: 1 },
+    { key: 'att2',  label: '수업태도', max: 2 },
+    { key: 'etc',   label: '기타',     max: Infinity },
+  ];
+
+  /* ===== 2027년 일요일 목록 ===== */
+  const SUNDAYS = [];
+  for (let d = new Date(2027, 0, 1); d.getFullYear() === 2027; d.setDate(d.getDate() + 1)) {
+    if (d.getDay() === 0) SUNDAYS.push(`2027-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+  }
+  const md = s => { const [, m, d] = s.split('-'); return { m: +m, d: +d }; };
+
+  /* ===== 저장소 ===== */
+  const KEY = 'TALENT_APP_V1';
+  const db = JSON.parse(localStorage.getItem(KEY) || '{"teachers":{}}');
+  const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+  let me = null;             // 현재 선생님 아이디
+  let week = defaultWeek();  // 선택된 일요일
+  const T = () => db.teachers[me];
+
+  function defaultWeek() {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    // 오늘 이후 가장 가까운 일요일, 없으면 마지막/첫 주
+    return SUNDAYS.find(s => s >= today) || (today < SUNDAYS[0] ? SUNDAYS[0] : SUNDAYS[SUNDAYS.length-1]);
+  }
+
+  /* ===== 로그인 ===== */
+  let authMode = 'login';
+  function authTab(m) {
+    authMode = m;
+    tLogin.classList.toggle('on', m === 'login');
+    tJoin.classList.toggle('on', m === 'join');
+    aClass.classList.toggle('hidden', m === 'login');
+    aBtn.textContent = m === 'login' ? '로그인' : '등록하기';
+    aMsg.textContent = '';
+  }
+  function authSubmit() {
+    const id = aId.value.trim(), pw = aPw.value;
+    if (!id || !pw) return aMsg.textContent = '아이디와 비밀번호를 입력해주세요.';
+    if (authMode === 'join') {
+      if (db.teachers[id]) return aMsg.textContent = '이미 있는 아이디입니다.';
+      const cls = aClass.value.trim();
+      if (!cls) return aMsg.textContent = '분반 이름을 입력해주세요.';
+      db.teachers[id] = { pw, className: cls, students: [], records: {} };
+      save();
+    } else {
+      if (!db.teachers[id] || db.teachers[id].pw !== pw) return aMsg.textContent = '아이디 또는 비밀번호가 틀렸습니다.';
+    }
+    login(id);
+  }
+  function login(id) {
+    me = id;
+    sessionStorage.setItem(KEY + '_ME', id);
+    auth.classList.add('hidden');
+    app.classList.remove('hidden');
+    who.innerHTML = `${esc(T().className)}<small>${esc(id)} 선생님</small>`;
+    showCheck();
+  }
+  function logout() {
+    me = null;
+    sessionStorage.removeItem(KEY + '_ME');
+    aPw.value = '';
+    app.classList.add('hidden');
+    auth.classList.remove('hidden');
+  }
+
+  /* ===== 주(일요일) 선택 ===== */
+  function renderWeeks() {
+    weeks.innerHTML = SUNDAYS.map(s => {
+      const { m, d } = md(s);
+      return `<button class="week ${s === week ? 'on' : ''}" data-w="${s}" onclick="pickWeek('${s}')"><span class="m">${m}월</span>${d}일</button>`;
+    }).join('');
+    const on = weeks.querySelector('.on');
+    if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }
+  function pickWeek(s) { week = s; renderWeeks(); renderCheck(); }
+
+  /* ===== 점수 ===== */
+  const rec = (sid, w = week) => (T().records[w] || {})[sid] || {};
+  const dayTotal = r => ITEMS.reduce((t, it) => t + (r[it.key] || 0), 0);
+  const allTotal = sid => SUNDAYS.reduce((t, w) => t + dayTotal(rec(sid, w)), 0);
+
+  function setScore(sid, key, val) {
+    const it = ITEMS.find(i => i.key === key);
+    val = Math.max(0, Math.min(it.max, val));   // 최대 점수 초과 방지
+    const recs = T().records;
+    recs[week] = recs[week] || {};
+    recs[week][sid] = recs[week][sid] || {};
+    if (val) recs[week][sid][key] = val; else delete recs[week][sid][key];
+    save();
+    renderCard(sid);
+  }
+  // 탭하면 0 → 1 → … → 최대 → 0 순환
+  function tapItem(sid, key) {
+    const it = ITEMS.find(i => i.key === key);
+    const cur = rec(sid)[key] || 0;
+    setScore(sid, key, cur >= it.max ? 0 : cur + 1);
+  }
+  function etc(sid, delta) { setScore(sid, 'etc', (rec(sid).etc || 0) + delta); }
+
+  /* ===== 체크 화면 ===== */
+  function showCheck() {
+    modeBtn.textContent = '학생 관리';
+    checkView.classList.remove('hidden');
+    manageView.classList.add('hidden');
+    weeks.classList.remove('hidden');
+    renderWeeks();
+    renderCheck();
+  }
+  function renderCheck() {
+    const { m, d } = md(week);
+    const st = T().students;
+    if (!st.length) {
+      checkView.innerHTML = `<div class="empty">아직 학생이 없어요.<br>오른쪽 위 <b>학생 관리</b>에서 학생을 추가해주세요.</div>`;
+      return;
+    }
+    const sum = st.reduce((t, s) => t + dayTotal(rec(s.id)), 0);
+    checkView.innerHTML =
+      `<div class="date-title">2027년 ${m}월 ${d}일 (주일)<span>이번 주 합계 ${sum}</span></div>` +
+      st.map(s => `<div class="card" id="c_${s.id}"></div>`).join('');
+    st.forEach(s => renderCard(s.id));
+  }
+  function renderCard(sid) {
+    const el = document.getElementById('c_' + sid);
+    if (!el) return;
+    const s = T().students.find(x => x.id === sid);
+    const r = rec(sid);
+    const btns = ITEMS.filter(it => it.max !== Infinity).map(it => {
+      const v = r[it.key] || 0;
+      const cls = v === 0 ? '' : v >= it.max ? 'full' : 'part';
+      const dots = Array.from({ length: it.max }, (_, i) => `<i class="dot ${i < v ? 'f' : ''}"></i>`).join('');
+      return `<button class="item ${cls}" onclick="tapItem('${sid}','${it.key}')">${it.label}<div class="dots">${dots}</div></button>`;
+    }).join('');
+    const e = r.etc || 0;
+    el.innerHTML = `
+      <div class="card-head">
+        <div class="name">${esc(s.name)}</div>
+        <div class="score"><b>${dayTotal(r)}</b>점 · 누적 ${allTotal(sid)}</div>
+      </div>
+      <div class="items">
+        ${btns}
+        <div class="etc ${e ? 'has' : ''}">기타
+          <div class="ctl">
+            <button onclick="etc('${sid}',-1)">−</button>
+            <span class="v">${e}</span>
+            <button onclick="etc('${sid}',1)">+</button>
+          </div>
+        </div>
+      </div>`;
+    const title = checkView.querySelector('.date-title span');
+    if (title) title.textContent = `이번 주 합계 ${T().students.reduce((t, x) => t + dayTotal(rec(x.id)), 0)}`;
+  }
+
+  /* ===== 학생 관리 ===== */
+  function toggleMode() {
+    if (manageView.classList.contains('hidden')) showManage(); else showCheck();
+  }
+  function showManage() {
+    modeBtn.textContent = '체크하기';
+    checkView.classList.add('hidden');
+    manageView.classList.remove('hidden');
+    weeks.classList.add('hidden');
+    renderManage();
+    newName.focus();
+  }
+  function renderManage() {
+    const st = T().students;
+    stList.innerHTML = `<div class="help">학생 ${st.length}명 · 이름 옆 숫자는 1년 누적 달란트</div>` +
+      st.map(s => `<div class="st-row"><div><b>${esc(s.name)}</b><span class="total">${allTotal(s.id)}</span></div>
+        <button onclick="removeStudent('${s.id}')">삭제</button></div>`).join('');
+  }
+  function addStudent() {
+    const name = newName.value.trim();
+    if (!name) return;
+    T().students.push({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name });
+    save();
+    newName.value = '';
+    renderManage();
+    newName.focus();
+  }
+  function removeStudent(sid) {
+    const s = T().students.find(x => x.id === sid);
+    if (!confirm(`${s.name} 학생을 삭제할까요?\n기록도 함께 지워집니다.`)) return;
+    T().students = T().students.filter(x => x.id !== sid);
+    Object.values(T().records).forEach(w => delete w[sid]);
+    save();
+    renderManage();
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+  // 새로고침해도 로그인 유지 (탭을 닫으면 로그아웃)
+  const saved = sessionStorage.getItem(KEY + '_ME');
+  if (saved && db.teachers[saved]) login(saved);
+  aPw.addEventListener('keydown', e => { if (e.key === 'Enter') authSubmit(); });
+</script>
+</body>
+</html>
