@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>설치 방법 · 강릉교회 유초등부 달란트</title>
+<meta name="theme-color" content="#2448c9">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script>
+// 카카오톡 안에서 열면 바깥 브라우저(크롬/사파리)로 다시 열기
+if(/KAKAOTALK/i.test(navigator.userAgent)){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}
+</script>
+<style>
+:root{--main:#2448c9;--gold:#ffc83a;--gold2:#fff3cf;--ink:#141a2e;--mute:#5d6480;--bg:#f3f5fb;--line:#e2e6f0;--red:#e5484d}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{word-break:keep-all;overflow-wrap:break-word}
+body{background:var(--bg);color:var(--ink);font:17px/1.7 "Noto Sans KR",-apple-system,"Apple SD Gothic Neo",sans-serif}
+.wrap{max-width:560px;margin:0 auto}
+header{background:var(--main);color:#fff;text-align:center;padding:36px 20px 28px}
+header img{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+header h1{font:400 30px/1.3 "Gowun Dodum",sans-serif;margin-top:12px}
+header p{opacity:.85;font-size:15px}
+.open{display:block;margin:18px auto 0;max-width:320px;height:54px;line-height:54px;border-radius:27px;background:var(--gold);color:var(--ink);font-weight:900;font-size:18px;text-decoration:none}
+main{padding:16px 14px 40px}
+.warn{background:var(--gold2);border-radius:16px;padding:14px 16px;margin-bottom:16px;font-size:15px}
+.warn b{color:#9a5b00}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e4e8f2;border-radius:16px;padding:5px;position:sticky;top:8px;z-index:3;margin-bottom:16px}
+.tabs button{font:inherit;border:0;background:none;height:50px;border-radius:12px;font-weight:900;font-size:17px;color:var(--mute);cursor:pointer}
+.tabs button.on{background:#fff;color:var(--main);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+h2{font-size:21px;font-weight:900;margin:26px 4px 12px}
+h2 small{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.step{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:10px}
+.n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--main);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
+.step div{flex:1}
+.step b{font-weight:900}
+.step .sub{color:var(--mute);font-size:15px;margin-top:4px}
+.k{display:inline-flex;align-items:center;gap:4px;padding:1px 9px;border-radius:8px;background:#eef1f8;border:1px solid var(--line);font-weight:700;font-size:15px;white-space:nowrap;vertical-align:1px}
+.k svg{width:16px;height:16px}
+.alt{background:#fff;border:1px dashed #b9c3dc;border-radius:16px;padding:14px 16px;font-size:15px;margin-bottom:10px}
+.alt b{font-weight:900}
+.done{background:#e8f6ee;border-radius:16px;padding:14px 16px;font-size:15px;margin-top:6px}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:8px}
+.faq summary{padding:14px 16px;font-weight:700;cursor:pointer;list-style:none}
+.faq summary::after{content:"＋";float:right;color:var(--mute)}
+.faq details[open] summary::after{content:"－"}
+.faq p{padding:0 16px 14px;font-size:15px;color:#333a52}
+.hide{display:none}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <img src="icons/icon-192.png" alt="달란트 앱 아이콘">
+  <h1>달란트 앱 설치 방법</h1>
+  <p>강릉교회 유초등부 선생님용</p>
+  <a class="open" href="./">달란트 앱 열기</a>
+</header>
+<div class="wrap"><main>
+  <div class="warn" id="kakao"><b>카카오톡에서 열었다면</b> 설치가 안 돼요. 오른쪽 위(아이폰은 오른쪽 아래) <span class="k">⋮</span> 또는 <span class="k">공유</span> → <b>다른 브라우저로 열기</b>를 눌러 주세요.</div>
+
+  <div class="tabs" role="tablist">
+    <button id="tA" class="on" role="tab">삼성·갤럭시</button>
+    <button id="tI" role="tab">아이폰</button>
+  </div>
+
+  <!-- 삼성 -->
+  <section id="sA">
+    <h2>삼성 갤럭시폰 설치<small>삼성 인터넷 또는 크롬 중 편한 것으로 하세요</small></h2>
+    <div class="step"><span class="n">1</span><div><b>앱 주소 열기</b><p class="sub">위의 노란 <b>달란트 앱 열기</b> 버튼을 누르세요. 로그인 화면이 나오면 돼요.</p></div></div>
+
+    <p style="font-weight:900;margin:14px 4px 8px">삼성 인터넷(파란 행성 아이콘)일 때</p>
+    <div class="step"><span class="n">2</span><div>화면 <b>아래쪽 오른쪽</b>의 <span class="k">≡</span> 메뉴를 누르세요.<p class="sub">주소창에 <span class="k">⬇ 설치</span> 모양이 보이면 그걸 눌러도 돼요.</p></div></div>
+    <div class="step"><span class="n">3</span><div><span class="k">＋ 현재 페이지 추가</span> → <span class="k">홈 화면</span>을 누르세요.</div></div>
+    <div class="step"><span class="n">4</span><div><span class="k">추가</span>를 누르세요.</div></div>
+
+    <p style="font-weight:900;margin:14px 4px 8px">크롬(빨강·노랑·초록 동그라미)일 때</p>
+    <div class="step"><span class="n">2</span><div>화면 아래에 <span class="k">앱 설치</span> 안내가 뜨면 바로 누르세요.<p class="sub">안 뜨면 <b>오른쪽 위</b> <span class="k">⋮</span>를 누르세요.</p></div></div>
+    <div class="step"><span class="n">3</span><div><span class="k">홈 화면에 추가</span> 또는 <span class="k">앱 설치</span>를 누르세요.</div></div>
+    <div class="step"><span class="n">4</span><div><span class="k">설치</span>를 누르세요.</div></div>
+
+    <div class="done">✅ 홈 화면에 금화 모양 <b>유초등부 달란트</b> 아이콘이 생기면 끝이에요. 앞으로는 이 아이콘으로 여세요.</div>
+  </section>
+
+  <!-- 아이폰 -->
+  <section id="sI" class="hide">
+    <h2>아이폰 설치<small>꼭 사파리(파란 나침반 아이콘)로 해 주세요</small></h2>
+    <div class="step"><span class="n">1</span><div><b>사파리로 앱 주소 열기</b><p class="sub">위의 노란 <b>달란트 앱 열기</b> 버튼을 누르세요. 로그인 화면이 나오면 돼요.</p></div></div>
+    <div class="step"><span class="n">2</span><div>화면 <b>아래쪽 가운데</b>의 <span class="k"><svg viewBox="0 0 24 24" fill="none" stroke="#2448c9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> 공유</span> 버튼을 누르세요.<p class="sub">네모에서 화살표가 위로 나오는 모양이에요. 안 보이면 화면을 살짝 아래로 내려 보세요. 최신 아이폰은 <span class="k">⋯</span> 를 먼저 누르면 나와요.</p></div></div>
+    <div class="step"><span class="n">3</span><div>목록을 위로 올려서 <span class="k">＋ 홈 화면에 추가</span>를 누르세요.</div></div>
+    <div class="step"><span class="n">4</span><div>오른쪽 위 <span class="k">추가</span>를 누르세요.</div></div>
+    <div class="alt">💡 <b>크롬을 쓰신다면</b> 주소창 오른쪽 <span class="k">공유</span> → <span class="k">홈 화면에 추가</span>로도 돼요.</div>
+    <div class="done">✅ 홈 화면에 금화 모양 <b>유초등부 달란트</b> 아이콘이 생기면 끝이에요. 앞으로는 이 아이콘으로 여세요.</div>
+  </section>
+
+  <h2>처음 한 번만: 선생님 등록</h2>
+  <div class="step"><span class="n">1</span><div>설치한 <b>유초등부 달란트</b> 아이콘을 눌러 여세요.<p class="sub">아이폰은 꼭 설치한 아이콘에서 등록·로그인해 주세요. 사파리와 로그인이 따로예요.</p></div></div>
+  <div class="step"><span class="n">2</span><div>위쪽 <span class="k">선생님 등록</span> 탭을 누르세요.</div></div>
+  <div class="step"><span class="n">3</span><div><b>아이디</b>(한글·영문·숫자 2~20자), <b>비밀번호</b>(4자 이상), <b>분반 이름</b>(예: 초등 3반)을 넣고 <span class="k">등록하기</span>를 누르세요.<p class="sub">아이디와 비밀번호는 꼭 기억해 두세요.</p></div></div>
+  <div class="done">✅ 그 뒤로는 앱을 열면 <b>자동으로 로그인</b>돼요.</div>
+
+  <h2>사용 방법</h2>
+  <div class="step"><span class="n">1</span><div>오른쪽 위 <span class="k">학생 관리</span>에서 우리 반 학생 이름을 추가하세요.</div></div>
+  <div class="step"><span class="n">2</span><div><span class="k">체크하기</span>로 돌아와 위쪽에서 <b>주일 날짜</b>를 고르세요.</div></div>
+  <div class="step"><span class="n">3</span><div>학생마다 항목 옆 <span class="k">＋</span> <span class="k">−</span>로 점수를 매기세요. 누르는 즉시 저장돼요.<p class="sub">출석 1 · 머릿돌 2 · 주암송 2 · 월암송 1 · 헌금 1 · 수업태도 2 · 기타 제한 없음</p></div></div>
+  <div class="step"><span class="n">4</span><div><b>6월·12월</b>에는 학생 카드 아래 <span class="k">합계 보기</span>로 반기 달란트 합계를 볼 수 있어요.</div></div>
+
+  <h2>자주 묻는 질문</h2>
+  <div class="faq">
+    <details><summary>비밀번호를 잊어버렸어요</summary><p>관리자에게 말해 주세요. 관리자가 새 비밀번호를 정해 줄 수 있어요.</p></details>
+    <details><summary>설치 메뉴가 안 보여요</summary><p>카카오톡·밴드·네이버 앱 안에서 열면 설치가 안 돼요. 링크를 길게 눌러 복사한 뒤, 삼성폰은 <b>삼성 인터넷</b>이나 <b>크롬</b>, 아이폰은 <b>사파리</b> 주소창에 붙여 넣어 여세요.</p></details>
+    <details><summary>로그인이 자꾸 풀려요</summary><p>시크릿 모드로 열었거나 인터넷 기록을 지우면 풀려요. 홈 화면의 달란트 아이콘으로 열면 계속 로그인돼요.</p></details>
+    <details><summary>폰을 바꾸거나 다른 폰에서 쓰고 싶어요</summary><p>새 폰에서 설치한 뒤 <b>로그인</b> 탭에서 같은 아이디·비밀번호를 넣으면 기록이 그대로 보여요.</p></details>
+    <details><summary>이미 설치했는데 앱이 바뀌었대요</summary><p>다시 설치할 필요 없어요. 앱을 껐다 켜면 새 버전이 돼요.</p></details>
+  </div>
+</main></div>
+<footer>강릉교회 유초등부 달란트</footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function tab(i){$('tA').classList.toggle('on',!i);$('tI').classList.toggle('on',i);$('sA').classList.toggle('hide',i);$('sI').classList.toggle('hide',!i)}
+$('tA').onclick=()=>tab(false);$('tI').onclick=()=>tab(true);
+tab(ios);
+if(!/KAKAOTALK|NAVER|Line\/|BAND|Instagram|FBAN|FBAV/i.test(navigator.userAgent))$('kakao').classList.add('hide');
+}
+</script>
+</body>
+</html>
