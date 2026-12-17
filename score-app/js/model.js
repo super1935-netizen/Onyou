@@ -688,7 +688,65 @@
     return out.join('\n');
   }
 
+  /** 트랙 전체를 n 옥타브 옮김. 한 옥타브 낮추면 높은음자리표를 테너용(밑에 8)으로 바꿈 */
+  function shiftTrackOctave(track, n) {
+    if (!n) return;
+    track.measures.forEach(m => {
+      m.events.forEach(e => e.pitches.forEach(p => { p.octave += n; }));
+      if (n === -1 && m.clef === 'treble') m.clef = 'treble8vb';
+      else if (n === 1 && m.clef === 'treble8vb') m.clef = 'treble';
+    });
+    if (n === -1 && track.clef === 'treble') track.clef = 'treble8vb';
+    else if (n === 1 && track.clef === 'treble8vb') track.clef = 'treble';
+  }
+
+  /** 음역(가장 낮은/높은 음) */
+  function trackRange(track) {
+    let lo = Infinity, hi = -Infinity, n = 0;
+    track.measures.forEach(m => m.events.forEach(e => e.pitches.forEach(p => {
+      const v = midiOf(p); lo = Math.min(lo, v); hi = Math.max(hi, v); n++;
+    })));
+    return n ? { lo, hi, n } : null;
+  }
+  function midiName(v) {
+    const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    return names[v % 12] + (Math.floor(v / 12) - 1);
+  }
+
+  /**
+   * 인식된 악보의 파트 이름/옥타브 추천
+   *  - 4개 보표(높은음 3 + 낮은음 1) → 소프라노/알토/테너/베이스, 테너는 한 옥타브 낮게
+   *  - 2개 보표 × 2성부 → 소프라노/알토/테너/베이스
+   *  - 이름에 Tenor/테너가 있고 높은음자리표 → 한 옥타브 낮게
+   */
+  function suggestParts(score) {
+    const tr = score.tracks;
+    const generic = (name) => !name || /^(voice|part|staff|p\d+|instrument|music|piano|피아노|악기)\b/i.test(name) || !/[A-Za-z가-힣]{2,}/.test(name) || /[|0-9]/.test(name.replace(/\s*\(성부 \d+\)$/, '').replace(/ (오른손\/위|왼손\/아래|보표\d+)$/, ''));
+    const out = tr.map(t => ({ name: t.name, octave: 0 }));
+    const clefs = tr.map(t => t.clef);
+    const staffKey = tr.map(t => (t.partIndex || 0) + '/' + (t.staff || 1));
+    const groups = [...new Set(staffKey)];
+    if (tr.length === 4 && groups.length === 4 && clefs[0] === 'treble' && clefs[1] === 'treble' && clefs[2] === 'treble' && clefs[3] === 'bass') {
+      ['소프라노', '알토', '테너', '베이스'].forEach((n, i) => { if (generic(tr[i].name)) out[i].name = n; });
+      // 테너 음역이 높게 나오면(높은음자리표의 작은 8을 놓친 경우) 한 옥타브 낮춤
+      // 보통 테너는 베이스보다 5~9반음 위. 한 옥타브 넘게 떨어져 있으면 작은 8을 놓친 것으로 봄
+      const avg = (t) => { let s = 0, n = 0; t.measures.forEach(m => m.events.forEach(e => e.pitches.forEach(p => { s += midiOf(p); n++; }))); return n ? s / n : null; };
+      const at = avg(tr[2]), ab = avg(tr[3]);
+      if (at != null && ab != null && at - ab > 13) out[2].octave = -1;
+      if (/테너|tenor|ten\./i.test(tr[2].name)) out[2].octave = -1;
+    } else if (tr.length === 4 && groups.length === 2 && staffKey[0] === staffKey[1] && staffKey[2] === staffKey[3] && clefs[0] !== 'bass' && clefs[2] === 'bass') {
+      ['소프라노', '알토', '테너', '베이스'].forEach((n, i) => { if (generic(tr[i].name)) out[i].name = n; });
+    } else {
+      tr.forEach((t, i) => {
+        if (generic(t.name)) out[i].name = (tr.length === 1 ? '멜로디' : '파트 ' + (i + 1)) + (t.name && /성부|손/.test(t.name) ? ' ' + t.name.replace(/^[^ ]+ ?/, '') : '');
+        if (/테너|tenor/i.test(t.name) && t.clef === 'treble') out[i].octave = -1;
+      });
+    }
+    return out;
+  }
+
   global.ScoreModel = {
+    shiftTrackOctave, trackRange, midiName, suggestParts,
     EPS, STEPS, TYPE_Q, TYPE_NUM, midiOf, diatonic, keyAlters, typedDur, splitDur,
     measureSequence, makeAccTracker, parseMusicXML, readMXL, parseText, scoreToText, scoreToMusicXML, parseKey,
   };

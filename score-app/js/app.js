@@ -205,7 +205,12 @@ C3/4 F3 E3 F3 | C3/1 |
     const ext = (name.split('.').pop() || '').toLowerCase();
     try {
       if (ext === 'pdf') {
-        await openPDF(file);
+        const viewing = openPDF(file, !state.omr).catch(e => { console.warn(e); });
+        if (state.omr) await recognizePDF(file);
+        else {
+          await viewing;
+          toast('이 화면에서는 PDF 자동 인식을 쓸 수 없습니다 (인식 서버 없음). PDF 원본 탭의 안내를 참고하세요.', true);
+        }
         return;
       }
       let xml;
@@ -222,6 +227,7 @@ C3/4 F3 E3 F3 | C3/1 |
     }
   }
   $('file-input').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+  $('file-input2').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
 
   let dragDepth = 0;
   window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; $('drop-overlay').hidden = false; });
@@ -233,7 +239,7 @@ C3/4 F3 E3 F3 | C3/1 |
   });
 
   /* ---------- PDF ---------- */
-  async function openPDF(file) {
+  async function openPDF(file, showTab) {
     const lib = window.pdfjsLib;
     if (!lib) throw new Error('PDF 라이브러리를 불러오지 못했습니다.');
     lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
@@ -242,9 +248,8 @@ C3/4 F3 E3 F3 | C3/1 |
     state.sidePage = 1;
     $('pdf-name').textContent = file.name + ' · ' + state.pdf.numPages + '쪽';
     $('pdf-name').classList.remove('muted');
+    if (showTab) switchTab('pdf');
     await renderPDF();
-    switchTab('pdf');
-    toast('PDF를 열었습니다. 음표로 바꾸려면 안내문을 참고하세요.');
   }
   async function renderPage(page, canvas, scale) {
     const vp = page.getViewport({ scale });
@@ -290,6 +295,121 @@ C3/4 F3 E3 F3 | C3/1 |
   $('side-next').onclick = () => { state.sidePage++; renderSide(); };
   $('side-zoom-in').onclick = () => { state.sideScale = Math.min(4, state.sideScale * 1.2); renderSide(); };
   $('side-zoom-out').onclick = () => { state.sideScale = Math.max(0.4, state.sideScale / 1.2); renderSide(); };
+
+  /* ---------- PDF 자동 인식 (서버의 Audiveris) ---------- */
+  state.omr = false;
+  async function checkServer() {
+    const line = $('omr-status-line');
+    try {
+      const r = await fetch('api/health', { cache: 'no-store' });
+      const j = await r.json();
+      state.omr = !!j.audiveris;
+    } catch (e) { state.omr = false; }
+    line.innerHTML = state.omr
+      ? '<span class="ok-dot">●</span> 자동 인식 사용 가능 — 올리면 음표를 읽어 바로 연주합니다'
+      : '<span class="warn-dot">●</span> 인식 서버에 연결되지 않았습니다. PDF는 보기만 됩니다 (MusicXML은 바로 연주 가능)';
+  }
+  checkServer();
+
+  let omrToken = 0;
+  function omrUI(title, msg, failed) {
+    $('omr-modal').hidden = false;
+    $('omr-title').textContent = title;
+    $('omr-msg').textContent = msg;
+    $('omr-spinner').classList.toggle('stop', !!failed);
+    $('omr-cancel').textContent = failed ? '닫기' : '취소';
+  }
+  $('omr-cancel').onclick = () => { omrToken++; $('omr-modal').hidden = true; };
+
+  async function recognizePDF(file) {
+    const token = ++omrToken;
+    omrUI('악보를 읽는 중…', 'PDF를 서버로 보내고 있습니다.');
+    try {
+      const up = await fetch('api/omr', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file });
+      const uj = await up.json().catch(() => ({}));
+      if (!up.ok) throw new Error(uj.error || ('업로드 실패 (' + up.status + ')'));
+      const id = uj.id;
+      let st;
+      for (;;) {
+        await new Promise(r => setTimeout(r, 1500));
+        if (token !== omrToken) return;
+        const r = await fetch('api/omr/' + id, { cache: 'no-store' });
+        st = await r.json();
+        if (!r.ok) throw new Error(st.error || '상태 확인 실패');
+        if (st.status === 'queued') omrUI('잠시 기다려 주세요', '앞에 ' + st.position + '개의 악보가 인식 중입니다.');
+        else if (st.status === 'running') omrUI('악보를 읽는 중…', '음표를 인식하고 있습니다 · ' + st.elapsed + '초');
+        else break;
+      }
+      if (st.status === 'error') throw new Error(st.message || '인식에 실패했습니다.');
+      const res = await fetch('api/omr/' + id + '/result?n=0', { cache: 'no-store' });
+      if (!res.ok) throw new Error('결과를 받지 못했습니다.');
+      const xml = await M.readMXL(await res.arrayBuffer());
+      if (token !== omrToken) return;
+      const score = M.parseMusicXML(xml);
+      if (!score.tracks.length || !score.tracks.some(t => M.trackRange(t))) throw new Error('음표를 찾지 못했습니다. 악보가 선명한지 확인해 주세요.');
+      $('omr-modal').hidden = true;
+      state.fileName = file.name;
+      if (score.title === '제목 없음' || /^score$/i.test(score.title)) score.title = file.name.replace(/\.pdf$/i, '');
+      openPartsDialog(score, xml, file.name + ' (자동 인식)', st.results);
+    } catch (e) {
+      if (token !== omrToken) return;
+      console.error(e);
+      omrUI('인식하지 못했습니다', e.message + '  — PDF 원본 탭에서 원본을 보거나, 직접 입력 탭에서 보면서 입력할 수 있습니다.', true);
+    }
+  }
+
+  function openPartsDialog(score, xml, label, movements) {
+    const sug = M.suggestParts(score);
+    const rows = $('parts-rows');
+    rows.innerHTML = '';
+    score.tracks.forEach((t, i) => {
+      const r = M.trackRange(t);
+      const row = document.createElement('div');
+      row.className = 'part-row';
+      row.innerHTML = '<span class="idx">' + (i + 1) + '</span><input type="text" maxlength="40">' +
+        '<select><option value="0">음높이 그대로</option><option value="-1">한 옥타브 낮게 (테너)</option><option value="1">한 옥타브 높게</option></select>' +
+        '<span class="range"></span>';
+      row.querySelector('input').value = sug[i].name;
+      row.querySelector('select').value = String(sug[i].octave);
+      const upd = () => {
+        const o = parseInt(row.querySelector('select').value, 10) * 12;
+        row.querySelector('.range').textContent = r ? '음역 ' + M.midiName(r.lo + o) + '~' + M.midiName(r.hi + o) + ' · ' + r.n + '음' : '음표 없음';
+      };
+      row.querySelector('select').onchange = upd;
+      upd();
+      rows.appendChild(row);
+    });
+    $('parts-bpm').value = Math.round(score.tempos[0].bpm);
+    $('parts-summary').textContent = '파트 ' + score.tracks.length + '개 · ' + score.measureStarts.length + '마디를 읽었습니다. 이름과 음높이를 확인해 주세요.' +
+      (movements > 1 ? ' (악장/곡이 ' + movements + '개로 나뉘어 첫 번째만 열었습니다)' : '') +
+      (sug.some(s => s.octave) ? ' 테너 파트를 한 옥타브 낮게 고쳐 두었습니다.' : '');
+    $('parts-modal').hidden = false;
+
+    $('parts-ok').onclick = async () => {
+      $('parts-modal').hidden = true;
+      let changed = false;
+      Array.from(rows.children).forEach((row, i) => {
+        const t = score.tracks[i];
+        const nm = row.querySelector('input').value.trim() || t.name;
+        if (nm !== t.name) { t.name = nm; changed = true; }
+        const o = parseInt(row.querySelector('select').value, 10);
+        if (o) { M.shiftTrackOctave(t, o); changed = true; }
+      });
+      const bpm = parseFloat($('parts-bpm').value);
+      if (bpm > 0 && Math.abs(bpm - score.tempos[0].bpm) > 0.5) {
+        const ratio = bpm / score.tempos[0].bpm;
+        score.tempos.forEach(tp => { tp.bpm *= ratio; });
+        changed = true;
+      }
+      // 고친 내용이 있으면 고친 악보로 다시 그림
+      await showScore(score, changed ? M.scoreToMusicXML(score) : xml, label);
+      toast('▶ 를 눌러 들어보세요. 🎚 파트에서 내 파트만 크게 들을 수 있습니다.');
+    };
+    $('parts-skip').onclick = async () => {
+      $('parts-modal').hidden = true;
+      await showScore(score, xml, label);
+    };
+  }
 
   /* ---------- 직접 입력 ---------- */
   const editor = $('editor');

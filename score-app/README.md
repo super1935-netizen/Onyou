@@ -1,21 +1,50 @@
-# 온유 악보 (score-app)
+# 온유 악보
 
-악보를 그려 주고, 파트별로 연주하고, NWC(NoteWorthy Composer)로 바꿔 주는 웹 앱입니다.
+PDF 악보를 올리면 음표를 자동으로 읽어서 **연주하고 파트별로 들려 주는** 웹 앱입니다.
+NWC(NoteWorthy Composer)와 MusicXML로 저장할 수도 있습니다.
 
-## 실행
-`index.html`을 웹 서버로 열어 주세요 (예: `cd score-app && python3 -m http.server` 후 http://localhost:8000).
-GitHub Pages에 올려도 됩니다. PDF 보기는 파일을 바로 더블클릭(file://)하면 브라우저에 따라 막힐 수 있습니다.
+## 실행 (자동 인식 포함) — Docker
 
-## 기능
-- MusicXML(.musicxml/.xml/.mxl) 열기 → 악보 표시, 파트 연주, NWC 변환
-- PDF 열기 → 원본 보기, 옆에 띄워 놓고 직접 입력 (자동 인식은 Audiveris 등으로 MusicXML 변환 후 열기)
-- 직접 입력(텍스트 표기법) → 악보 그리기
-- 파트 연습 모드(내 파트만 크게), 솔로/음소거/음량/음색, 빠르기, 구간 반복, 메트로놈, 예비박
-- 내보내기: `.nwctxt` (NoteWorthy Composer 2에서 열어 .nwc로 저장), MusicXML
+저장소 맨 위 폴더에서:
+
+```bash
+docker compose up -d --build      # 처음 빌드는 5~10분 걸립니다
+```
+
+브라우저에서 http://localhost:8080 을 열고 PDF를 올리면 됩니다.
+(compose 없이: `docker build -t onyou-score .` → `docker run -p 8080:8080 onyou-score`)
+
+- 메모리: 2GB 이상 권장 (인식 1건에 Java가 최대 2GB 사용)
+- 인식 시간: 한 쪽에 보통 10~40초
+- 올린 PDF와 결과는 서버에 1시간 동안만 보관한 뒤 지웁니다.
+
+## 사용 흐름
+1. PDF 올리기 → 서버의 Audiveris가 악보를 읽음
+2. **인식 결과 확인**: 파트 이름, 음높이(테너 “한 옥타브 낮게”), 빠르기 확인
+3. ▶ 연주 · 🎚 파트(연습 모드/솔로/음소거/음량/음색) · 빠르기 · 구간 반복 · 메트로놈
+4. 틀린 음은 **직접 입력 · 편집** 탭 → “현재 악보 가져오기” → 고친 뒤 “악보 그리기”
+5. ⬇ NWC로 저장(.nwctxt → NoteWorthy Composer에서 열어 .nwc로 저장) / MusicXML
+
+## 인식 정확도
+- 악보 프로그램에서 내보낸 깨끗한 PDF: 매우 잘 읽습니다.
+- 스캔·사진·손글씨 악보: 일부 마디를 놓치거나 틀릴 수 있습니다 (300dpi 이상 스캔 권장).
+- 테너 보표(높은음자리표 밑의 작은 8)는 자주 놓치므로, 4성부 악보는 앱이 자동으로 한 옥타브 낮춰 줍니다.
+- 가사와 파트 이름은 인식이 불안정해서, 파트 이름은 보표 배치를 보고 추천합니다.
+
+## 서버 없이 쓰기
+`score-app` 폴더만 아무 웹 서버(GitHub Pages 등)에 올려도 됩니다. 이 경우 PDF는 보기만 되고,
+MusicXML 열기 · 직접 입력 · 연주 · NWC 저장은 모두 됩니다.
+
+## Docker 없이 서버 실행
+Java 25, Node.js 18 이상, Audiveris가 필요합니다.
+```bash
+AUDIVERIS_CMD=/경로/Audiveris TESSDATA_PREFIX=/경로/tessdata node server/server.js
+```
+환경 변수는 `server/server.js` 맨 위 설명을 참고하세요 (PORT, OMR_CONCURRENCY, MAX_UPLOAD_MB 등).
 
 ## 구성
-- `js/model.js` 악보 모델, MusicXML/텍스트 변환
-- `js/nwc.js` NWC 텍스트 내보내기
-- `js/player.js` Web Audio 파트 연주기
-- `js/app.js` 화면 동작
-- `vendor/` OpenSheetMusicDisplay, pdf.js, JSZip
+- `score-app/` 웹 화면 (`js/model.js` 악보 모델·변환, `js/nwc.js` NWC 저장, `js/player.js` 연주기, `js/app.js` 화면)
+- `server/server.js` 화면 제공 + PDF 인식 API (외부 패키지 없음)
+- `Dockerfile`, `docker-compose.yml` Audiveris 5.11.0을 빌드해 함께 묶음
+
+Audiveris는 AGPL-3.0 라이선스입니다. 이 서버를 다른 사람에게 서비스하면 그 조건을 따라야 합니다.

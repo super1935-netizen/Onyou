@@ -32,11 +32,15 @@
     <!-- 악보 보기 -->
     <section class="panel active" id="panel-score">
       <div id="score-empty" class="empty">
-        <div class="big">🎵</div>
-        <p><b>악보 파일을 이 곳에 끌어다 놓거나</b> 위의 <b>파일 열기</b>를 누르세요.</p>
-        <p class="muted">MusicXML(.musicxml, .xml, .mxl) → 악보 표시 · 파트 연주 · NWC 변환<br>
-          PDF → 원본 보기 + 보면서 입력 (자동 인식은 사용법 참고)</p>
-        <button class="btn primary" id="btn-sample2">예제 악보 열어보기</button>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="file-input2" accept=".pdf,.musicxml,.xml,.mxl" hidden>
+          <div class="big">📄🎵</div>
+          <p class="dz-title">PDF 악보를 올려 주세요</p>
+          <p id="omr-status-line" class="muted">서버 확인 중…</p>
+          <span class="btn primary">PDF 선택하기</span>
+          <p class="muted small">또는 파일을 이 곳에 끌어다 놓으세요 · MusicXML(.musicxml/.xml/.mxl)도 열 수 있습니다</p>
+        </label>
+        <p><button class="btn" id="btn-sample2">예제 악보로 먼저 들어보기</button></p>
       </div>
       <div id="osmd" aria-label="악보"></div>
     </section>
@@ -94,11 +98,9 @@
         <button class="btn sm" id="pdf-to-edit">보면서 입력하기 →</button>
       </div>
       <div class="notice">
-        <b>PDF → 음표 자동 인식 안내</b><br>
-        PDF는 음표 데이터가 아닌 <i>그림</i>이라서, 음표로 바꾸려면 악보 인식(OMR) 과정이 필요합니다.
-        무료 프로그램 <b>Audiveris</b>(또는 MuseScore 4의 PDF 가져오기, PlayScore 등)로 PDF를 열어
-        <b>MusicXML(.mxl)로 내보낸 뒤</b> 이 앱에서 열면 → 파트 연주 · <b>NWC 변환</b>이 됩니다.
-        인식이 어려운 악보는 <b>직접 입력</b> 탭에서 PDF를 옆에 띄워 놓고 입력할 수 있습니다.
+        <b>PDF 자동 인식</b> — 온유 악보 서버로 실행하면 PDF를 올리는 순간 음표를 읽어 연주할 수 있게 바꿔 줍니다.
+        컴퓨터로 만든 깨끗한 PDF는 잘 읽고, 스캔·사진·손글씨 악보는 틀리는 음이 생길 수 있습니다.
+        잘못 읽힌 부분은 <b>직접 입력 · 편집</b> 탭에서 “현재 악보 가져오기”로 고칠 수 있습니다.
       </div>
       <div id="pdf-pages"></div>
     </section>
@@ -109,10 +111,11 @@
         <h2>사용법</h2>
         <ol>
           <li><b>악보 열기</b> — MusicXML(.musicxml / .xml / .mxl) 파일을 열면 악보가 그려지고 바로 연주할 수 있습니다.</li>
-          <li><b>PDF 악보</b> — PDF를 열면 원본을 볼 수 있습니다. 음표로 바꾸려면:
+          <li><b>PDF 악보</b> — PDF를 올리면 서버가 음표를 읽어 냅니다(10~40초/쪽). 인식이 끝나면 <b>인식 결과 확인</b> 창에서
+            파트 이름, 음높이(테너는 “한 옥타브 낮게”), 빠르기를 확인하고 연주합니다.
             <ul>
-              <li>Audiveris(무료) 등 악보 인식 프로그램으로 PDF → MusicXML 변환 후 열기, 또는</li>
-              <li><b>직접 입력</b> 탭에서 “PDF 옆에 보기”를 켜고 보면서 입력 → <b>악보 그리기</b></li>
+              <li>틀린 음은 <b>직접 입력 · 편집</b> 탭 → “현재 악보 가져오기”로 고친 뒤 <b>악보 그리기</b></li>
+              <li>인식 서버 없이 열면 PDF는 보기만 됩니다. 이때는 “PDF 옆에 보기”를 켜고 보면서 입력할 수 있습니다.</li>
             </ul>
           </li>
           <li><b>파트 연주</b> — 아래 연주 막대의 <b>🎚 파트</b>를 눌러 파트별로
@@ -164,6 +167,35 @@
       <input type="number" id="loop-from" min="1" value="1" class="num"> ~ <input type="number" id="loop-to" min="1" value="4" class="num"> 마디
     </div>
   </footer>
+
+
+  <!-- 인식 진행 -->
+  <div id="omr-modal" class="modal" hidden>
+    <div class="modal-box">
+      <div class="spinner" id="omr-spinner"></div>
+      <h3 id="omr-title">악보를 읽는 중…</h3>
+      <p id="omr-msg" class="muted">PDF를 서버로 보내고 있습니다.</p>
+      <p class="muted small">한 쪽에 보통 10~40초 걸립니다. 깨끗한 인쇄본일수록 정확합니다.</p>
+      <button class="btn" id="omr-cancel">닫기</button>
+    </div>
+  </div>
+
+  <!-- 파트 확인 -->
+  <div id="parts-modal" class="modal" hidden>
+    <div class="modal-box wide">
+      <h3>인식 결과 확인</h3>
+      <p class="muted small" id="parts-summary"></p>
+      <div id="parts-rows"></div>
+      <div class="parts-extra">
+        <label>빠르기 ♩= <input type="number" id="parts-bpm" min="20" max="300" class="num"></label>
+        <span class="muted small">테너 파트가 너무 높게 들리면 “한 옥타브 낮게”를 고르세요 (높은음자리표 밑의 작은 8).</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="parts-skip">그대로 열기</button>
+        <button class="btn primary" id="parts-ok">▶ 연주하러 가기</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" hidden></div>
   <div id="drop-overlay" hidden>여기에 놓으면 파일을 엽니다</div>
