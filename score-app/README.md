@@ -10,17 +10,20 @@ NWC(NoteWorthy Composer)와 MusicXML로 저장할 수도 있습니다.
 | | 파일 | PDF 자동 인식 |
 |---|---|---|
 | Windows PC | `ScoreReader-Setup-….exe` (설치 파일) | PC 안에서 바로 (인터넷 필요 없음) |
-| Android 휴대폰 | `ScoreReader.apk` | 인터넷 인식 서버(Hugging Face, 무료)가 읽음 · PC에 연결해서도 가능 |
+| Android 휴대폰 | `ScoreReader.apk` | Claude API 키로 휴대폰만으로 · 또는 같은 와이파이의 PC에 연결해서 |
 
 - Windows: 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**. 방화벽 창은 **허용** (휴대폰 연결용).
 - 휴대폰: PC 프로그램의 **📱 휴대폰 연결** 버튼에 나오는 주소를 앱의 **⚙ PC 연결**에 적습니다.
   앱을 설치하지 않고 QR을 찍어 휴대폰 브라우저로 열어도 됩니다.
 - iPhone 앱은 없습니다 (iPhone은 QR로 브라우저에서 사용).
 
-### 인터넷 인식 서버 (휴대폰용, 무료)
-GitHub 저장소 비밀값 `HF_TOKEN`(Hugging Face 쓰기 토큰)이 있으면, 빌드할 때 `cloud/deploy_space.py`가
-Hugging Face Space(무료 Docker)에 인식 서버를 올리고, 그 주소를 휴대폰 앱에 넣습니다.
-무료 Space는 48시간 동안 안 쓰면 잠들고, 앱이 다시 깨웁니다(1~3분).
+### 휴대폰에서 PC 없이 읽기 — Claude API 키
+앱의 **🔑 API 키 입력**에 Claude API 키(platform.claude.com)를 넣으면, 악보 그림을 Claude(`claude-opus-5-5`)에 보내 음표로 바꿉니다.
+키는 그 기기에만 저장됩니다. 사용한 만큼 API 요금이 붙습니다.
+
+### (선택) 인터넷 인식 서버 — Hugging Face
+저장소 변수 `CLOUD_SERVER=huggingface`와 비밀값 `HF_TOKEN`이 있으면, 빌드할 때 `cloud/deploy_space.py`가
+Hugging Face Space에 인식 서버를 올리고 그 주소를 휴대폰 앱에 넣습니다. Docker Space는 Hugging Face PRO(유료)가 필요합니다.
 
 폴더 구성: `score-app/` 화면 · `server/` 인식 서버 · `desktop/` Windows 프로그램(Electron) · `mobile/` Android 앱(Capacitor) · `cloud/` 인터넷 인식 서버 배포
 

@@ -24,10 +24,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Space에 올리기
         id: deploy
+        continue-on-error: true   # 서버를 못 올려도 설치 파일·APK는 만들도록
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_NAME: ${{ vars.HF_SPACE_NAME }}
         run: |
+          # Hugging Face는 Docker Space에 PRO(유료)가 필요해서, 저장소 변수 CLOUD_SERVER=huggingface 일 때만 올림
+          if [ "${{ vars.CLOUD_SERVER }}" != "huggingface" ]; then
+            echo "인터넷 인식 서버는 꺼져 있습니다 (CLOUD_SERVER 변수 없음). 휴대폰 앱은 Claude API 키나 PC 연결로 읽습니다."
+            exit 0
+          fi
           if [ -z "$HF_TOKEN" ]; then
             echo "::warning::HF_TOKEN 비밀값이 없어 인터넷 인식 서버를 올리지 않습니다. 휴대폰 앱은 PC에 연결해야 PDF를 읽습니다."
             exit 0
@@ -220,5 +226,5 @@ jobs:
 
             **Android 휴대폰** — 휴대폰에서 `ScoreReader.apk`를 내려받아 설치하세요 ('출처를 알 수 없는 앱 설치'를 허용해야 합니다).
             - 악보 보기·파트 연주·조옮김·NWC 저장은 휴대폰만으로 됩니다.
-            - PDF 자동 인식은 인터넷 인식 서버가 합니다 (PC 필요 없음). 서버가 잠들어 있으면 처음에 1~3분 더 걸립니다.
-            - 같은 와이파이의 PC 악보 리더기에 연결해서 읽을 수도 있습니다 (**⚙ PC 연결**).
+            - PDF 자동 인식: **🔑 Claude API 키**를 넣으면 휴대폰만으로 읽습니다 (쓴 만큼 API 요금).
+            - 또는 같은 와이파이의 PC 악보 리더기에 연결해서 읽습니다 (**⚙ PC 연결**, 무료).

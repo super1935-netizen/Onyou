@@ -463,7 +463,7 @@ C3/4 F3 E3 F3 | C3/1 |
       : CLOUD
         ? '<span class="ok-dot">●</span> 자동 인식 사용 가능 (인터넷 서버) — PDF를 올리면 읽어서 연주할 수 있게 바꿉니다'
       : ai
-        ? '<span class="ok-dot">●</span> AI 인식 사용 가능 — Claude가 PDF 악보를 읽어 연주할 수 있게 바꿉니다'
+        ? '<span class="ok-dot">●</span> AI 인식 사용 가능' + (ai.kind === 'api' ? ' (Claude API 키)' : '') + ' — Claude가 PDF 악보를 읽어 연주할 수 있게 바꿉니다'
         : isApp || remote
           ? '<span class="warn-dot">●</span> PC의 악보 리더기에 연결되지 않았습니다. “⚙ PC 연결”을 눌러 주세요 (MusicXML은 바로 연주 가능)'
           : '<span class="warn-dot">●</span> 인식 서버에 연결되지 않았습니다. PDF는 보기만 됩니다 (MusicXML은 바로 연주 가능)';
@@ -566,6 +566,7 @@ C3/4 F3 E3 F3 | C3/1 |
     $('ask-file').textContent = '📄 ' + file.name + (pages ? ' · ' + pages + '쪽' : '');
     $('ask-read').hidden = false;
     $('ask-connect').hidden = true;
+    $('ask-apikey').hidden = true;
     $('ask-view').textContent = '원본만 보기';
     if (state.omr) {
       $('ask-title').textContent = '이 악보를 읽을까요?';
@@ -582,16 +583,22 @@ C3/4 F3 E3 F3 | C3/1 |
       $('ask-read').textContent = '🎵 악보 읽기';
       $('ask-read').onclick = () => { $('ask-modal').hidden = true; recognizePDF(file); };
     } else if (ai) {
-      $('ask-title').textContent = 'AI로 이 악보를 읽을까요?';
-      $('ask-msg').textContent = 'Claude가 악보 그림을 보고 음표로 바꿉니다. 회원님의 Claude 사용량이 쓰입니다.' +
+      const viaKey = ai.kind === 'api';
+      $('ask-title').textContent = viaKey ? '이 악보를 읽을까요?' : 'AI로 이 악보를 읽을까요?';
+      $('ask-msg').textContent = (viaKey
+        ? 'Claude가 악보 그림을 보고 음표로 바꿉니다 (API 키 사용, 쓴 만큼 요금이 붙습니다).'
+        : 'Claude가 악보 그림을 보고 음표로 바꿉니다. 회원님의 Claude 사용량이 쓰입니다.') +
         (pages ? ' 예상 시간: 약 ' + estimateText(Math.min(pages, 12), [30, 120]) + (pages > 12 ? ' (앞 12쪽만 읽습니다)' : '') + '.' : '') +
-        ' 처음 한 번은 허용 여부를 묻습니다.';
+        (viaKey ? '' : ' 처음 한 번은 허용 여부를 묻습니다.');
+      if (viaKey) { $('ask-apikey').hidden = false; $('ask-apikey').textContent = '🔑 API 키'; }
       $('ask-read').textContent = '✨ AI로 읽기';
       $('ask-read').onclick = () => { $('ask-modal').hidden = true; recognizeWithAI(file); };
     } else {
       $('ask-title').textContent = '지금은 악보를 읽을 수 없습니다';
+      $('ask-apikey').hidden = !window.Anthropic;
+      $('ask-apikey').textContent = '🔑 API 키 입력';
       $('ask-msg').textContent = isApp
-        ? '휴대폰 앱은 같은 와이파이에 켜 둔 PC의 “악보 리더기”가 악보를 읽어 줍니다. PC에서 프로그램을 켜고 “📱 휴대폰 연결”에 나오는 주소를 “⚙ PC 연결”에 적어 주세요. 연결되면 이 악보를 바로 읽습니다.'
+        ? '악보를 읽으려면 둘 중 하나가 필요합니다: ① Claude API 키를 넣으면 휴대폰만으로 읽습니다. ② 같은 와이파이의 PC에서 “악보 리더기”를 켜고 “⚙ PC 연결”에 주소를 적으면 PC가 읽습니다.'
         : store.get('onyou-api-base')
           ? '연결해 둔 PC의 악보 리더기에 닿지 않습니다. PC에서 프로그램이 켜져 있는지, 같은 와이파이인지 확인한 뒤 다시 연결해 주세요.'
           : '이 화면에는 악보 인식 기능이 연결되어 있지 않습니다. PC의 악보 리더기에 연결하면 읽을 수 있습니다. 지금은 원본 보기만 됩니다.';
@@ -605,6 +612,36 @@ C3/4 F3 E3 F3 | C3/1 |
   }
   $('ask-view').onclick = () => { $('ask-modal').hidden = true; state.pendingPdf = null; switchTab('pdf'); };
   $('ask-connect').onclick = () => { $('ask-modal').hidden = true; $('btn-connect').onclick(); };
+  $('ask-apikey').onclick = () => { $('ask-modal').hidden = true; openApiKey(state.pendingPdf); };
+
+  /* ---------- Claude API 키 ---------- */
+  let apiKeyFor = null;
+  function openApiKey(file) {
+    apiKeyFor = file || null;
+    const k = store.get(API_KEY_STORE) || '';
+    $('apikey-input').value = '';
+    $('apikey-input').placeholder = k ? '저장된 키: ' + k.slice(0, 10) + '…' + k.slice(-4) : 'sk-ant-로 시작하는 키';
+    $('apikey-clear').hidden = !k;
+    $('apikey-msg').textContent = '';
+    $('apikey-modal').hidden = false;
+    $('apikey-input').focus();
+  }
+  $('apikey-cancel').onclick = () => { $('apikey-modal').hidden = true; };
+  $('apikey-clear').onclick = () => {
+    store.set(API_KEY_STORE, ''); resetAI(); $('apikey-modal').hidden = true;
+    toast('API 키를 지웠습니다.'); checkServer();
+  };
+  $('apikey-save').onclick = async () => {
+    const k = $('apikey-input').value.trim();
+    if (!k) { if (store.get(API_KEY_STORE)) { $('apikey-modal').hidden = true; } else $('apikey-msg').textContent = '키를 붙여 넣어 주세요.'; return; }
+    if (!/^sk-ant-/.test(k)) { $('apikey-msg').textContent = 'Claude API 키는 sk-ant- 로 시작합니다.'; return; }
+    store.set(API_KEY_STORE, k); resetAI();
+    $('apikey-modal').hidden = true;
+    toast('API 키를 저장했습니다. 이제 PC 없이 악보를 읽을 수 있습니다.');
+    await checkServer();
+    if (apiKeyFor) askRead(apiKeyFor);
+  };
+  $('connect-to-apikey').onclick = () => { $('connect-modal').hidden = true; openApiKey(state.pendingPdf); };
 
   function omrUI(title, msg, failed) {
     omrBusy = !failed;
@@ -684,9 +721,58 @@ C3/4 F3 E3 F3 | C3/1 |
 
   /* ---------- AI 인식 (claude.ai 아티팩트 안에서: Claude가 악보 이미지를 읽음) ---------- */
   let aiPromise = null, aiCtl = null;
+  const API_KEY_STORE = 'onyou-claude-key';
+  const API_MODEL = 'claude-opus-5-5';
+  /** Claude API 키로 직접 읽기 (휴대폰 앱 등): 아티팩트의 sample과 같은 모양으로 감쌈 */
+  function makeApiSampler(key) {
+    const A = window.Anthropic;
+    const client = new A({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 2 });
+    const toBlock = async (blob) => {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      return { type: 'image', source: { type: 'base64', media_type: blob.type || 'image/png', data: btoa(bin) } };
+    };
+    const sample = async (prompt, opts) => {
+      const { images = [], signal, onText } = opts || {};
+      const content = [...await Promise.all(images.map(toBlock)), { type: 'text', text: prompt }];
+      try {
+        const stream = client.beta.messages.stream({
+          model: API_MODEL,
+          max_tokens: 32000,
+          output_config: { effort: 'medium' },
+          // 안전 검사로 거절되면 서버가 다른 모델로 다시 시도
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          messages: [{ role: 'user', content }],
+        }, { signal });
+        stream.on('text', (_d, snapshot) => { if (onText) onText({ text: snapshot }); });
+        const msg = await stream.finalMessage();
+        if (msg.stop_reason === 'refusal') throw { code: 'refused' };
+        const text = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+        return { text, truncated: msg.stop_reason === 'max_tokens' };
+      } catch (e) {
+        if (e && e.code && !(e instanceof Error)) throw e;
+        if (e instanceof A.APIUserAbortError || (signal && signal.aborted)) throw { code: 'cancelled' };
+        if (e instanceof A.AuthenticationError) throw { code: 'bad_key' };
+        if (e instanceof A.PermissionDeniedError) throw { code: 'bad_key' };
+        if (e instanceof A.RateLimitError) throw { code: 'rate_limited' };
+        if (e instanceof A.APIConnectionError) throw { code: 'network' };
+        if (e instanceof A.APIError && (e.status === 402 || e.type === 'billing_error')) throw { code: 'billing' };
+        if (e instanceof A.APIError && /credit balance/i.test(e.message || '')) throw { code: 'billing' };
+        throw e;
+      }
+    };
+    return sample;
+  }
+  function resetAI() { aiPromise = null; }
   function getAI() {
     if (aiPromise) return aiPromise;
     aiPromise = (async () => {
+      const key = store.get(API_KEY_STORE);
+      if (key && window.Anthropic && !(window.claude && typeof window.claude.use === 'function')) {
+        return { kind: 'api', maxImages: 2, sample: makeApiSampler(key) };
+      }
       if (!window.claude || typeof window.claude.use !== 'function') return null;
       try {
         const s = await window.claude.use('sample');
@@ -852,9 +938,13 @@ C3/4 F3 E3 F3 | C3/1 |
         image_rejected: 'PDF 이미지를 보낼 수 없었습니다.',
         refused: 'Claude가 이 악보를 처리하지 않았습니다.',
         no_notes: '음표를 찾지 못했습니다. 더 선명한 악보로 시도해 주세요.',
+        bad_key: 'API 키가 올바르지 않습니다. 🔑 API 키를 다시 확인해 주세요.',
+        billing: 'API 계정에 남은 크레딧이 없습니다. platform.claude.com에서 크레딧을 충전해 주세요.',
+        network: 'Claude에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.',
       }[code] || ('인식에 실패했습니다' + (e && e.message ? ': ' + e.message : '.'));
       omrUI('인식하지 못했습니다', msg, true);
-      if (code !== 'not_granted' && code !== 'sampling_disabled') { $('omr-start').hidden = false; $('omr-start').textContent = '다시 시도'; }
+      if (code === 'bad_key' || code === 'billing') { $('omr-start').hidden = false; $('omr-start').textContent = '🔑 API 키 확인'; $('omr-start').onclick = () => { omrFinish(); openApiKey(file); }; }
+      else if (code !== 'not_granted' && code !== 'sampling_disabled') { $('omr-start').hidden = false; $('omr-start').textContent = '다시 시도'; $('omr-start').onclick = () => recognizeWithAI(file); }
     }
   }
 
