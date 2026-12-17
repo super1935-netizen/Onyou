@@ -745,7 +745,61 @@
     return out;
   }
 
+  /* ---------------- 조옮김 ---------------- */
+  // 장조 으뜸음: 조표(fifths) → 음이름 순번(C=0..B=6)
+  const TONIC_STEP = { '-7': 0, '-6': 4, '-5': 1, '-4': 5, '-3': 2, '-2': 6, '-1': 3, 0: 0, 1: 4, 2: 1, 3: 5, 4: 2, 5: 6, 6: 3, 7: 0 };
+  /** 반음 s만큼 옮긴 조표: 임시표가 가장 적은 쪽 (F#/Gb는 Gb 우선 아님 → 같으면 샵) */
+  function transposeKey(f, s) {
+    let best = null;
+    for (let k = -12; k <= 12; k++) {
+      const c = f + 7 * s + 12 * k;
+      if (c < -7 || c > 7) continue;
+      if (best == null || Math.abs(c) < Math.abs(best) || (Math.abs(c) === Math.abs(best) && c > best)) best = c;
+    }
+    return best == null ? 0 : best;
+  }
+  function keyName(f) {
+    return KEY_NAME_OF[f] || 'C';
+  }
+  /** 악보 전체를 반음 semis 만큼 조옮김한 사본 */
+  function transposeScore(score, semis) {
+    const out = JSON.parse(JSON.stringify(score));
+    if (!semis) return out;
+    out.tracks.forEach(t => {
+      let f = 0;
+      let d = 0; // 음이름 이동 칸수
+      t.measures.forEach(m => {
+        if (m.key != null) {
+          const nf = transposeKey(m.key, semis);
+          d = (TONIC_STEP[nf] - TONIC_STEP[m.key] + 14) % 7;
+          // 반음 방향과 맞추기 (예: +2반음 → 2칸 위, -2반음 → 2칸 아래)
+          const cand = [d - 14, d - 7, d, d + 7, d + 14];
+          d = cand.reduce((a, b) => (Math.abs(b * 12 / 7 - semis) < Math.abs(a * 12 / 7 - semis) ? b : a));
+          f = m.key;
+          m.key = nf;
+        }
+        m.events.forEach(e => e.pitches.forEach(p => {
+          const target = midiOf(p) + semis;
+          let dia = diatonic(p) + d;
+          let step = STEPS[((dia % 7) + 7) % 7], octave = Math.floor(dia / 7);
+          let alter = target - midiOf({ step, alter: 0, octave });
+          if (Math.abs(alter) > 2) { // 드문 경우: 가장 가까운 음이름으로
+            const pc = ((target % 12) + 12) % 12;
+            const nat = STEPS.find(st => STEP_SEMI[st] === pc);
+            step = nat || STEPS.find(st => STEP_SEMI[st] === pc - 1);
+            alter = nat ? 0 : 1;
+            octave = Math.floor((target - alter - STEP_SEMI[step]) / 12) - 1;
+          }
+          p.step = step; p.octave = octave; p.alter = alter;
+        }));
+      });
+      void f;
+    });
+    return out;
+  }
+
   global.ScoreModel = {
+    transposeScore, transposeKey, keyName,
     shiftTrackOctave, trackRange, midiName, suggestParts,
     EPS, STEPS, TYPE_Q, TYPE_NUM, midiOf, diatonic, keyAlters, typedDur, splitDur,
     measureSequence, makeAccTracker, parseMusicXML, readMXL, parseText, scoreToText, scoreToMusicXML, parseKey,

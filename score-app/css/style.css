@@ -146,3 +146,8 @@ input[type=range] { accent-color: var(--accent); vertical-align: middle; }
 .parts-extra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0 4px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 @media (max-width: 560px) { .part-row { grid-template-columns: 22px 1fr; } .part-row select, .part-row .range { grid-column: 2; } }
+
+/* 조옮김 */
+.keyctl { display: inline-flex; align-items: center; gap: 4px; }
+.keyctl .keyval { min-width: 116px; justify-content: center; font-variant-numeric: tabular-nums; }
+.keyctl .keyval.changed { background: #fbf3df; border-color: var(--accent-2); font-weight: 700; }

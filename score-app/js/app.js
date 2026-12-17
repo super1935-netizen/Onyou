@@ -114,9 +114,13 @@ C3/4 F3 E3 F3 | C3/1 |
     player.load(score);
     state.score = score;
     state.xml = xml;
+    state.transpose = 0;
+    state.view = null;
+    player.setTranspose(0);
+    updateKeyUI();
     $('score-title').textContent = score.title + (score.composer ? ' — ' + score.composer : '') + (sourceLabel ? '  ·  ' + sourceLabel : '');
     document.title = score.title + ' — 온유 악보';
-    ['btn-export-nwc', 'btn-export-xml', 'btn-play', 'btn-stop', 'btn-mixer'].forEach(id => { $(id).disabled = false; });
+    ['btn-export-nwc', 'btn-export-xml', 'btn-play', 'btn-stop', 'btn-mixer', 'key-down', 'key-up', 'key-val'].forEach(id => { $(id).disabled = false; });
     $('seek').disabled = false;
     $('loop-to').value = Math.min(4, score.measureStarts.length);
     $('loop-from').max = $('loop-to').max = score.measureStarts.length;
@@ -454,7 +458,7 @@ C3/4 F3 E3 F3 | C3/1 |
   $('btn-from-score').onclick = () => {
     if (!state.score) { toast('먼저 악보를 열어 주세요.', true); return; }
     if (editor.value.trim() && !confirm('입력한 내용을 현재 악보로 바꿀까요?')) return;
-    editor.value = M.scoreToText(state.score);
+    editor.value = M.scoreToText(currentView().score);
     localStorage.setItem('onyou-score-text', editor.value);
     toast('현재 악보를 편집용 텍스트로 가져왔습니다.');
   };
@@ -469,15 +473,67 @@ C3/4 F3 E3 F3 | C3/1 |
   /* ---------- 내보내기 ---------- */
   $('btn-export-nwc').onclick = () => {
     if (!state.score) return;
-    const { text, warnings } = window.NwcExport.scoreToNwctxt(state.score);
-    download(safeName(state.score.title) + '.nwctxt', text);
+    const v = currentView();
+    const { text, warnings } = window.NwcExport.scoreToNwctxt(v.score);
+    download(safeName(state.score.title) + keySuffix() + '.nwctxt', text);
     toast('NWC 텍스트(.nwctxt)로 저장했습니다. NoteWorthy Composer에서 열어 .nwc로 저장할 수 있습니다.' +
       (warnings.includes('tuplet') ? ' (셋잇단 외 잇단음표는 일반 음표로 바뀌었습니다)' : ''));
   };
   $('btn-export-xml').onclick = () => {
     if (!state.score) return;
-    download(safeName(state.score.title) + '.musicxml', state.xml, 'application/vnd.recordare.musicxml+xml');
+    download(safeName(state.score.title) + keySuffix() + '.musicxml', currentView().xml, 'application/vnd.recordare.musicxml+xml');
   };
+
+  /* ---------- 조옮김 ---------- */
+  state.transpose = 0;
+  function baseKey() {
+    const t = state.score && state.score.tracks[0];
+    return t && t.measures[0].key != null ? t.measures[0].key : 0;
+  }
+  /** 화면/저장에 쓰는 (조옮김된) 악보 */
+  function currentView() {
+    if (!state.transpose) return { score: state.score, xml: state.xml };
+    if (!state.view || state.view.semis !== state.transpose) {
+      const sc = M.transposeScore(state.score, state.transpose);
+      state.view = { semis: state.transpose, score: sc, xml: M.scoreToMusicXML(sc) };
+    }
+    return state.view;
+  }
+  function keySuffix() {
+    if (!state.transpose) return '';
+    return ' (' + M.keyName(M.transposeKey(baseKey(), state.transpose)) + '장조 ' + (state.transpose > 0 ? '+' : '') + state.transpose + ')';
+  }
+  function updateKeyUI() {
+    const b = $('key-val');
+    const k0 = M.keyName(baseKey());
+    if (!state.score) { b.textContent = '원래 키'; return; }
+    if (!state.transpose) b.textContent = '원래 키 ' + k0;
+    else b.textContent = k0 + ' → ' + M.keyName(M.transposeKey(baseKey(), state.transpose)) + ' (' + (state.transpose > 0 ? '+' : '') + state.transpose + ')';
+    b.classList.toggle('changed', !!state.transpose);
+    $('key-down').disabled = !state.score || state.transpose <= -12;
+    $('key-up').disabled = !state.score || state.transpose >= 12;
+  }
+  let keyRenderTimer = null;
+  function setTranspose(semis) {
+    if (!state.score) return;
+    state.transpose = Math.max(-12, Math.min(12, semis));
+    player.setTranspose(state.transpose); // 소리는 바로
+    updateKeyUI();
+    // 악보는 연속으로 누를 때를 위해 잠깐 기다렸다가 다시 그림
+    clearTimeout(keyRenderTimer);
+    keyRenderTimer = setTimeout(async () => {
+      if (!osmd) return;
+      try {
+        await osmd.load(currentView().xml);
+        osmd.render();
+        setupCursor();
+        moveCursorTo(player.currentQ());
+      } catch (e) { console.error(e); toast('조옮김한 악보를 그리지 못했습니다: ' + e.message, true); }
+    }, 500);
+  }
+  $('key-down').onclick = () => setTranspose(state.transpose - 1);
+  $('key-up').onclick = () => setTranspose(state.transpose + 1);
+  $('key-val').onclick = () => setTranspose(0);
 
   /* ---------- 연주 ---------- */
   function fmtTime(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>온유 악보 — 악보 보기 · 파트 연주 · NWC 변환</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -124,6 +125,7 @@
               <li><b>솔로 / 음소거 / 음량 / 음색</b> 조절</li>
             </ul>
           </li>
+          <li><b>조옮김</b> — 연주 막대의 <b>키 ▼ 낮춤 / ▲ 올림</b>으로 반음씩 바꿉니다 (최대 ±12). 소리는 바로 바뀌고, 악보와 NWC/MusicXML 저장도 바뀐 키로 됩니다. 가운데 키 이름을 누르면 원래 키로 돌아갑니다.</li>
           <li><b>빠르기 · 구간 반복 · 메트로놈 · 예비박</b> — 연주 막대에서 설정합니다. 악보의 마디를 클릭하면 그 위치부터 연주합니다.</li>
           <li><b>NWC로 저장</b> — NoteWorthy Composer 텍스트 형식(<code>.nwctxt</code>)으로 저장됩니다.
             NoteWorthy Composer 2에서 열고 <i>다른 이름으로 저장</i>하면 <code>.nwc</code> 파일이 됩니다.</li>
@@ -160,6 +162,11 @@
     </div>
     <div class="row small">
       <button class="btn sm" id="btn-mixer" disabled>🎚 파트</button>
+      <span class="keyctl" title="조옮김: 반음씩 키를 낮추거나 올립니다">키
+        <button class="btn sm" id="key-down" disabled title="반음 낮춤">▼ 낮춤</button>
+        <button class="btn sm keyval" id="key-val" disabled title="누르면 원래 키로">원래 키</button>
+        <button class="btn sm" id="key-up" disabled title="반음 올림">▲ 올림</button>
+      </span>
       <label>빠르기 <input type="range" id="speed" min="40" max="160" value="100"> <span id="speed-val">100%</span> <span id="bpm-val" class="muted"></span></label>
       <label class="chk"><input type="checkbox" id="chk-metro"> 메트로놈</label>
       <label class="chk"><input type="checkbox" id="chk-countin"> 예비박</label>

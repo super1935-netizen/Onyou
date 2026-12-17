@@ -27,6 +27,7 @@
       this.speed = 1;
       this.focus = -1; // 파트 연습 모드: 강조할 트랙
       this.othersLevel = 0.25;
+      this.transpose = 0; // 조옮김(반음)
       this.metronome = false;
       this.countIn = false;
       this.loop = null; // {fromQ, toQ}
@@ -156,6 +157,12 @@
     setTrack(i, props) { Object.assign(this.tracks[i], props); this.refreshMix(); }
     setFocus(i) { this.focus = i; this.refreshMix(); }
     setOthersLevel(v) { this.othersLevel = v; this.refreshMix(); }
+
+    setTranspose(semis) {
+      this.transpose = semis;
+      // 이미 예약된 음은 원래 높이이므로, 연주 중이면 현재 위치에서 다시 시작
+      if (this.playing) this.seek(this.currentQ());
+    }
 
     setSpeed(s) {
       const was = this.playing;
@@ -303,7 +310,7 @@
       let end = this._audioTimeOfQ(toQ);
       const legato = Math.min(0.06, (end - start) * 0.15);
       end = Math.max(start + 0.03, end - legato);
-      const freq = 440 * Math.pow(2, (n.midi - 69) / 12);
+      const freq = 440 * Math.pow(2, (n.midi + this.transpose - 69) / 12);
       this._voice(tr.sound, freq, start, end, tr.gain);
     }
 
