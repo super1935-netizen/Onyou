@@ -1,0 +1,82 @@
+{
+  "name": "score-reader",
+  "productName": "악보 리더기",
+  "version": "1.0.0",
+  "description": "악보 리더기 — PDF 악보를 읽어 파트별로 연주하고 NWC로 바꿔 주는 프로그램",
+  "author": "Onyou",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.onyou.scorereader",
+    "productName": "악보 리더기",
+    "artifactName": "ScoreReader-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../score-app",
+        "to": "onyou/score-app",
+        "filter": [
+          "**/*",
+          "!README.md"
+        ]
+      },
+      {
+        "from": "../server",
+        "to": "onyou/server"
+      },
+      {
+        "from": "bundle/jre",
+        "to": "jre"
+      },
+      {
+        "from": "bundle/audiveris",
+        "to": "audiveris"
+      },
+      {
+        "from": "bundle/tessdata",
+        "to": "tessdata"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "../score-app/icons/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "악보 리더기",
+      "uninstallDisplayName": "악보 리더기",
+      "language": "1042",
+      "installerLanguages": [
+        "ko_KR"
+      ]
+    },
+    "executableName": "ScoreReader"
+  }
+}

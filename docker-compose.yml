@@ -1,0 +1,8 @@
+services:
+  onyou-score:
+    build: .
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    environment:
+      OMR_CONCURRENCY: "1"   # 메모리가 넉넉하면(4GB 이상) 2로 올릴 수 있습니다
