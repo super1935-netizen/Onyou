@@ -291,13 +291,13 @@ C3/4 F3 E3 F3 | C3/1 |
     const ext = (name.split('.').pop() || '').toLowerCase();
     try {
       if (ext === 'pdf') {
-        const viewing = openPDF(file, !state.omr).catch(e => { console.warn(e); });
-        if (state.omr) await recognizePDF(file);
-        else if (await getAI()) { await viewing; offerAI(file); }
-        else {
-          await viewing;
-          toast('이 화면에서는 PDF 자동 인식을 쓸 수 없습니다 (인식 서버 없음). PDF 원본 탭의 안내를 참고하세요.', true);
-        }
+        // 먼저 "PDF 확인 중" 표시 → PDF를 열고 인식 기능을 다시 확인한 뒤, 읽을지 묻습니다
+        readingShow('PDF를 여는 중…');
+        const viewing = openPDF(file, false).catch(e => { console.warn(e); });
+        if (!state.omr) await checkServer().catch(() => {});
+        await viewing;
+        readingHide();
+        askRead(file);
         return;
       }
       let xml;
@@ -454,7 +454,8 @@ C3/4 F3 E3 F3 | C3/1 |
       store.set('onyou-api-base', base);
       $('connect-modal').hidden = true;
       toast('PC의 악보 리더기에 연결했습니다. 이제 PDF를 올리면 PC가 인식합니다.');
-      checkServer();
+      await checkServer();
+      if (state.pendingPdf && state.omr) askRead(state.pendingPdf);
     } catch (e) {
       $('connect-msg').textContent = '연결하지 못했습니다. PC에서 악보 리더기가 켜져 있는지, 같은 와이파이인지, 주소가 맞는지 확인해 주세요.' + (e && e.message && e.name !== 'AbortError' ? ' (' + e.message + ')' : '');
     }
@@ -489,19 +490,95 @@ C3/4 F3 E3 F3 | C3/1 |
   $('phone-close').onclick = () => { $('phone-modal').hidden = true; };
 
   let omrToken = 0;
+  /* ---------- 읽는 중 표시 줄 ---------- */
+  let readingTimer = null, readingStartAt = 0, readingLabel = '';
+  function readingShow(text) {
+    readingLabel = text;
+    if (!readingTimer) {
+      readingStartAt = Date.now();
+      readingTimer = setInterval(readingPaint, 1000);
+    }
+    $('reading-bar').hidden = false;
+    document.body.classList.add('is-reading');
+    readingPaint();
+  }
+  function readingPaint() {
+    const sec = Math.floor((Date.now() - readingStartAt) / 1000);
+    $('reading-text').textContent = '⏳ ' + readingLabel + (sec >= 2 ? ' · ' + (sec >= 60 ? Math.floor(sec / 60) + '분 ' : '') + (sec % 60) + '초' : '');
+  }
+  function readingHide() {
+    clearInterval(readingTimer); readingTimer = null;
+    $('reading-bar').hidden = true;
+    document.body.classList.remove('is-reading');
+  }
+  $('reading-bar').onclick = () => { if (omrBusy) { omrHidden = false; $('omr-modal').hidden = false; } };
+  let omrBusy = false, omrHidden = false;
+  function omrFinish() { omrBusy = false; omrHidden = false; readingHide(); $('omr-modal').hidden = true; }
+
+  /* ---------- PDF를 올렸을 때: 읽을지 묻기 ---------- */
+  function estimateText(pages, perPageSec) {
+    const lo = pages * perPageSec[0], hi = pages * perPageSec[1];
+    const f = (x) => x < 60 ? x + '초' : Math.round(x / 60) + '분';
+    return lo === hi ? f(lo) : f(lo) + '~' + f(hi);
+  }
+  async function askRead(file) {
+    const pages = state.pdf ? state.pdf.numPages : 0;
+    const ai = state.omr ? null : await getAI();
+    $('ask-file').textContent = '📄 ' + file.name + (pages ? ' · ' + pages + '쪽' : '');
+    $('ask-read').hidden = false;
+    $('ask-connect').hidden = true;
+    $('ask-view').textContent = '원본만 보기';
+    if (state.omr) {
+      $('ask-title').textContent = '이 악보를 읽을까요?';
+      $('ask-msg').textContent = '음표를 읽어서 바로 연주하고 파트별로 들을 수 있게 바꿉니다.' +
+        (pages ? ' 예상 시간: 약 ' + estimateText(pages, [8, 20]) + '.' : '') +
+        (store.get('onyou-api-base') ? ' (연결된 PC가 읽습니다)' : '');
+      $('ask-read').textContent = '🎵 악보 읽기';
+      $('ask-read').onclick = () => { $('ask-modal').hidden = true; recognizePDF(file); };
+    } else if (ai) {
+      $('ask-title').textContent = 'AI로 이 악보를 읽을까요?';
+      $('ask-msg').textContent = 'Claude가 악보 그림을 보고 음표로 바꿉니다. 회원님의 Claude 사용량이 쓰입니다.' +
+        (pages ? ' 예상 시간: 약 ' + estimateText(Math.min(pages, 12), [30, 120]) + (pages > 12 ? ' (앞 12쪽만 읽습니다)' : '') + '.' : '') +
+        ' 처음 한 번은 허용 여부를 묻습니다.';
+      $('ask-read').textContent = '✨ AI로 읽기';
+      $('ask-read').onclick = () => { $('ask-modal').hidden = true; recognizeWithAI(file); };
+    } else {
+      $('ask-title').textContent = '지금은 악보를 읽을 수 없습니다';
+      $('ask-msg').textContent = isApp
+        ? '휴대폰 앱은 같은 와이파이에 켜 둔 PC의 “악보 리더기”가 악보를 읽어 줍니다. PC에서 프로그램을 켜고 “📱 휴대폰 연결”에 나오는 주소를 “⚙ PC 연결”에 적어 주세요. 연결되면 이 악보를 바로 읽습니다.'
+        : store.get('onyou-api-base')
+          ? '연결해 둔 PC의 악보 리더기에 닿지 않습니다. PC에서 프로그램이 켜져 있는지, 같은 와이파이인지 확인한 뒤 다시 연결해 주세요.'
+          : '이 화면에는 악보 인식 기능이 연결되어 있지 않습니다. PC의 악보 리더기에 연결하면 읽을 수 있습니다. 지금은 원본 보기만 됩니다.';
+      $('ask-read').hidden = true;
+      $('ask-connect').hidden = false;
+      $('ask-view').textContent = '원본 보기';
+    }
+    state.pendingPdf = file;
+    $('ask-modal').hidden = false;
+    (($('ask-read').hidden ? $('ask-connect') : $('ask-read'))).focus();
+  }
+  $('ask-view').onclick = () => { $('ask-modal').hidden = true; state.pendingPdf = null; switchTab('pdf'); };
+  $('ask-connect').onclick = () => { $('ask-modal').hidden = true; $('btn-connect').onclick(); };
+
   function omrUI(title, msg, failed) {
-    $('omr-modal').hidden = false;
+    omrBusy = !failed;
+    if (failed) omrHidden = false;
+    if (failed) readingHide(); else readingShow(title.replace(/…$/, '') + (msg ? ' — ' + msg.replace(/ · \d+초$/, '').replace(/[.。]$/, '') : ''));
+    $('omr-modal').hidden = omrHidden;
     $('omr-title').textContent = title;
     $('omr-msg').textContent = msg;
     $('omr-spinner').classList.toggle('stop', !!failed);
     $('omr-cancel').textContent = failed ? '닫기' : '취소';
     $('omr-start').hidden = true;
+    $('omr-hide').hidden = !!failed;
     $('omr-live').hidden = true;
   }
-  $('omr-cancel').onclick = () => { omrToken++; if (aiCtl) aiCtl.abort(); $('omr-modal').hidden = true; };
+  $('omr-cancel').onclick = () => { omrToken++; if (aiCtl) aiCtl.abort(); omrFinish(); };
+  $('omr-hide').onclick = () => { omrHidden = true; $('omr-modal').hidden = true; toast('위쪽 줄에 진행 상황이 보입니다. 다 읽으면 결과 창이 뜹니다.'); };
 
   async function recognizePDF(file) {
     const token = ++omrToken;
+    omrHidden = false;
     omrUI('악보를 읽는 중…', 'PDF를 서버로 보내고 있습니다.');
     try {
       const up = await fetch(api('api/omr'), { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file });
@@ -526,7 +603,7 @@ C3/4 F3 E3 F3 | C3/1 |
       if (token !== omrToken) return;
       const score = M.parseMusicXML(xml);
       if (!score.tracks.length || !score.tracks.some(t => M.trackRange(t))) throw new Error('음표를 찾지 못했습니다. 악보가 선명한지 확인해 주세요.');
-      $('omr-modal').hidden = true;
+      omrFinish();
       state.fileName = file.name;
       if (score.title === '제목 없음' || /^score$/i.test(score.title)) score.title = file.name.replace(/\.pdf$/i, '');
       openPartsDialog(score, xml, file.name + ' (자동 인식)', st.results);
@@ -641,19 +718,11 @@ C3/4 F3 E3 F3 | C3/1 |
     return out.join('\n') + '\n';
   }
 
-  function offerAI(file) {
-    omrUI('AI로 악보를 읽을까요?', 'PDF ' + state.pdf.numPages + '쪽을 Claude가 보고 음표로 바꿉니다. 회원님의 Claude 사용량이 쓰이며, 한 쪽에 30초~2분 정도 걸립니다. 처음 한 번은 허용 여부를 묻습니다.');
-    $('omr-spinner').classList.add('stop');
-    $('omr-cancel').textContent = '닫기';
-    $('omr-start').hidden = false;
-    $('omr-start').textContent = '✨ AI로 음표 읽기';
-    $('omr-start').onclick = () => recognizeWithAI(file);
-  }
-
   async function recognizeWithAI(file) {
     const ai = await getAI();
     if (!ai) return;
     const token = ++omrToken;
+    omrHidden = false;
     const n = Math.min(state.pdf.numPages, 12);
     const texts = [];
     let partHeads = '';
@@ -670,11 +739,13 @@ C3/4 F3 E3 F3 | C3/1 |
           '\n' + AI_FORMAT;
         aiCtl = new AbortController();
         $('omr-msg').textContent = pg + ' / ' + n + '쪽을 읽고 있습니다. (생각하는 중…)';
+        readingLabel = 'AI가 악보를 읽는 중 — ' + pg + ' / ' + n + '쪽';
         const { text, truncated } = await ai.sample(prompt, {
           images, modelTier: 'complex', signal: aiCtl.signal,
           onText: ({ text }) => {
             if (token !== omrToken) return;
             $('omr-msg').textContent = pg + ' / ' + n + '쪽을 옮겨 적는 중…';
+            readingLabel = 'AI가 악보를 읽는 중 — ' + pg + ' / ' + n + '쪽';
             const live = $('omr-live'); live.hidden = false; live.textContent = text.slice(-1200);
             live.scrollTop = live.scrollHeight;
           },
@@ -697,7 +768,7 @@ C3/4 F3 E3 F3 | C3/1 |
       });
       const fixedText = shifted ? M.scoreToText(score) : merged;
       editor.value = fixedText; store.set('onyou-score-text', fixedText);
-      $('omr-modal').hidden = true;
+      omrFinish();
       if (score.title === '제목 없음') score.title = file.name.replace(/\.pdf$/i, '');
       state.fileName = file.name;
       openPartsDialog(score, M.scoreToMusicXML(score), file.name + ' (AI 인식)', 1);
@@ -705,7 +776,7 @@ C3/4 F3 E3 F3 | C3/1 |
     } catch (e) {
       if (token !== omrToken) return;
       const code = e && e.code;
-      if (code === 'cancelled') return;
+      if (code === 'cancelled') { omrFinish(); return; }
       const msg = {
         not_granted: 'Claude 사용을 허용하지 않아서 인식할 수 없습니다.',
         sampling_disabled: '이 계정에서는 Claude를 쓸 수 없습니다.',
