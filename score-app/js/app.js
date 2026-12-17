@@ -81,7 +81,32 @@ C3/4 F3 E3 F3 | C3/1 |
   }
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
-  function download(name, text, mime) {
+  // claude.ai 아티팩트 안에서는 일반 다운로드가 막혀 있어 downloads 기능으로 저장 (허용 형식이 아니므로 zip으로 묶음)
+  let artifactDownloads;
+  async function getArtifactDownloads() {
+    if (artifactDownloads !== undefined) return artifactDownloads;
+    artifactDownloads = null;
+    if (window.claude && typeof window.claude.use === 'function') {
+      try { artifactDownloads = await window.claude.use('downloads'); } catch (e) { artifactDownloads = null; }
+    }
+    return artifactDownloads;
+  }
+  if (window.claude && typeof window.claude.use === 'function') getArtifactDownloads();
+  async function download(name, text, mime) {
+    const dl = await getArtifactDownloads();
+    if (dl) {
+      try {
+        const zip = new window.JSZip();
+        zip.file(name, text);
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        await dl.save({ filename: name.replace(/\.[^.]+$/, '') + '.zip', data: blob });
+        toast('zip 파일로 저장했습니다. 압축을 풀면 ' + name + ' 이(가) 있습니다.');
+      } catch (e) {
+        if (e && e.code === 'declined') return;
+        toast('저장하지 못했습니다: ' + ((e && e.message) || e), true);
+      }
+      return true;
+    }
     const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -89,7 +114,22 @@ C3/4 F3 E3 F3 | C3/1 |
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return false;
   }
+  /** 브라우저 확인창 대신: 한 번 더 누르면 실행 (아티팩트 안에서는 confirm()이 막혀 있음) */
+  function confirmByDoubleClick(btn, ask) {
+    if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = btn.dataset.label; return true; }
+    btn.dataset.label = btn.dataset.label || btn.textContent;
+    btn.dataset.armed = '1';
+    btn.textContent = ask;
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.dataset.armed = ''; btn.textContent = btn.dataset.label; }, 3500);
+    return false;
+  }
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } },
+  };
   function safeName(s) {
     return (s || 'score').replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 80) || 'score';
   }
@@ -417,8 +457,8 @@ C3/4 F3 E3 F3 | C3/1 |
 
   /* ---------- 직접 입력 ---------- */
   const editor = $('editor');
-  editor.value = localStorage.getItem('onyou-score-text') || SAMPLE;
-  editor.addEventListener('input', () => localStorage.setItem('onyou-score-text', editor.value));
+  editor.value = store.get('onyou-score-text') || SAMPLE;
+  editor.addEventListener('input', () => store.set('onyou-score-text', editor.value));
   editor.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); renderFromText(); }
   });
@@ -452,14 +492,14 @@ C3/4 F3 E3 F3 | C3/1 |
   }
   $('btn-render').onclick = renderFromText;
   $('btn-template').onclick = () => {
-    if (editor.value.trim() && !confirm('입력한 내용을 4성부 틀로 바꿀까요?')) return;
-    editor.value = SATB; localStorage.setItem('onyou-score-text', editor.value);
+    if (editor.value.trim() && !confirmByDoubleClick($('btn-template'), '한 번 더 누르면 바뀝니다')) return;
+    editor.value = SATB; store.set('onyou-score-text', editor.value);
   };
   $('btn-from-score').onclick = () => {
     if (!state.score) { toast('먼저 악보를 열어 주세요.', true); return; }
-    if (editor.value.trim() && !confirm('입력한 내용을 현재 악보로 바꿀까요?')) return;
+    if (editor.value.trim() && !confirmByDoubleClick($('btn-from-score'), '한 번 더 누르면 바뀝니다')) return;
     editor.value = M.scoreToText(currentView().score);
-    localStorage.setItem('onyou-score-text', editor.value);
+    store.set('onyou-score-text', editor.value);
     toast('현재 악보를 편집용 텍스트로 가져왔습니다.');
   };
   const openSample = async () => {
@@ -471,11 +511,11 @@ C3/4 F3 E3 F3 | C3/1 |
   $('btn-sample2').onclick = openSample;
 
   /* ---------- 내보내기 ---------- */
-  $('btn-export-nwc').onclick = () => {
+  $('btn-export-nwc').onclick = async () => {
     if (!state.score) return;
     const v = currentView();
     const { text, warnings } = window.NwcExport.scoreToNwctxt(v.score);
-    download(safeName(state.score.title) + keySuffix() + '.nwctxt', text);
+    if (await download(safeName(state.score.title) + keySuffix() + '.nwctxt', text)) return;
     toast('NWC 텍스트(.nwctxt)로 저장했습니다. NoteWorthy Composer에서 열어 .nwc로 저장할 수 있습니다.' +
       (warnings.includes('tuplet') ? ' (셋잇단 외 잇단음표는 일반 음표로 바뀌었습니다)' : ''));
   };
