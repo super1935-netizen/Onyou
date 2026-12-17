@@ -1,0 +1,12 @@
+{
+  "appId": "com.onyou.scorereader",
+  "appName": "악보 리더기",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

@@ -1,0 +1,180 @@
+name: 악보 리더기 빌드 (Windows 설치 파일 + Android 앱)
+
+on:
+  push:
+    branches: [claude/sweet-meitner-085535, main]
+    paths: ['score-app/**', 'server/**', 'desktop/**', 'mobile/**', '.github/workflows/score-reader.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  AUDIVERIS_VERSION: '5.11.0'
+
+jobs:
+  windows:
+    name: Windows 설치 파일
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Audiveris(악보 인식 프로그램) 캐시
+        id: aud-cache
+        uses: actions/cache@v4
+        with:
+          path: desktop/bundle/audiveris
+          key: audiveris-${{ env.AUDIVERIS_VERSION }}-windows-x64-v1
+
+      - name: Audiveris 빌드
+        if: steps.aud-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$AUDIVERIS_VERSION" https://github.com/Audiveris/audiveris.git "$RUNNER_TEMP/audiveris"
+          cd "$RUNNER_TEMP/audiveris"
+          for i in 1 2 3 4; do ./gradlew --no-daemon --max-workers=2 :app:installDist && break; echo "재시도 $i (Maven 서버 혼잡)"; sleep $((i * 45)); done
+          test -d app/build/install/app/lib
+          mkdir -p "$GITHUB_WORKSPACE/desktop/bundle"
+          cp -r app/build/install/app "$GITHUB_WORKSPACE/desktop/bundle/audiveris"
+          ls "$GITHUB_WORKSPACE/desktop/bundle/audiveris/lib" | grep -iE "tesseract|leptonica"
+
+      - name: 자바 실행 환경 만들기 (jlink)
+        run: |
+          "$JAVA_HOME/bin/jlink" --add-modules java.se,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.localedata \
+            --strip-debug --no-man-pages --no-header-files --compress zip-6 --output desktop/bundle/jre
+          desktop/bundle/jre/bin/java.exe -version
+
+      - name: 문자 인식 언어 데이터 (영어·한국어)
+        run: |
+          mkdir -p desktop/bundle/tessdata
+          for l in eng kor; do
+            curl -fsSL --retry 4 -o desktop/bundle/tessdata/$l.traineddata https://raw.githubusercontent.com/tesseract-ocr/tessdata/4.1.0/$l.traineddata
+          done
+
+      - name: 인식 시험 (예제 PDF)
+        working-directory: server
+        env:
+          AUDIVERIS_JAVA: ${{ github.workspace }}\desktop\bundle\jre\bin\java.exe
+          AUDIVERIS_HOME: ${{ github.workspace }}\desktop\bundle\audiveris
+          TESSDATA_PREFIX: ${{ github.workspace }}\desktop\bundle\tessdata
+        run: node ../desktop/selftest.js ../desktop/test/sample.pdf
+
+      - name: 설치 파일 만들기 (electron-builder)
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm pkg set version="1.0.${{ github.run_number }}"
+          npx electron-builder --win nsis --x64 --publish never
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+
+  android:
+    name: Android 앱 (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/**/*.gradle*
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Android SDK 라이선스 동의
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: 웹 화면 복사 & Capacitor 동기화
+        working-directory: mobile
+        run: |
+          npm ci --no-audit --no-fund
+          npm run sync-web
+          npx cap sync android
+
+      - name: 서명 키 준비
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 비밀값이 없어 임시(디버그) 키로 서명합니다. 이 경우 업데이트 때 앱을 지우고 다시 설치해야 합니다."
+            echo "SIGNED=no" >> "$GITHUB_ENV"
+          else
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNED=yes" >> "$GITHUB_ENV"
+          fi
+
+      - name: APK 빌드
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          if [ "$SIGNED" = "yes" ]; then
+            for i in 1 2 3 4; do ./gradlew assembleRelease --no-daemon && break; echo "재시도 $i (Maven 서버 혼잡)"; sleep $((i * 45)); done
+            cp app/build/outputs/apk/release/app-release.apk ../../ScoreReader.apk
+          else
+            unset ANDROID_KEYSTORE_FILE
+            for i in 1 2 3 4; do ./gradlew assembleDebug --no-daemon && break; echo "재시도 $i (Maven 서버 혼잡)"; sleep $((i * 45)); done
+            cp app/build/outputs/apk/debug/app-debug.apk ../../ScoreReader.apk
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: ScoreReader.apk
+          if-no-files-found: error
+
+  release:
+    name: 릴리스에 올리기
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - run: ls -la out
+
+      - name: GitHub 릴리스
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: score-reader-v1.0.${{ github.run_number }}
+          name: 악보 리더기 v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: out/*
+          body: |
+            ## 악보 리더기 내려받기
+
+            **Windows PC** — `ScoreReader-Setup-….exe`를 내려받아 실행하면 설치됩니다.
+            - PDF 악보를 올리면 PC 안에서 음표를 읽어(인터넷 필요 없음) 파트별로 연주하고, NWC로 저장합니다.
+            - 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요 (서명되지 않은 프로그램이라 뜨는 안내입니다).
+            - Windows 방화벽 창이 뜨면 **허용**을 누르세요. 휴대폰 앱이 이 PC에 연결하는 데 필요합니다.
+
+            **Android 휴대폰** — 휴대폰에서 `ScoreReader.apk`를 내려받아 설치하세요 ('출처를 알 수 없는 앱 설치'를 허용해야 합니다).
+            - 악보 보기·파트 연주·조옮김·NWC 저장은 휴대폰만으로 됩니다.
+            - PDF 자동 인식은 같은 와이파이에 켜 둔 PC의 악보 리더기에 연결해서 합니다 (PC 프로그램의 **📱 휴대폰 연결** 버튼에 주소가 나옵니다).

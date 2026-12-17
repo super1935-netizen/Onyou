@@ -1,4 +1,4 @@
-# 온유 악보 — 웹 화면 + PDF 악보 자동 인식 서버
+# 악보 리더기 — 웹 화면 + PDF 악보 자동 인식 서버
 #   docker build -t onyou-score .
 #   docker run -p 8080:8080 onyou-score      → http://localhost:8080
 

@@ -3,20 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>온유 악보 — 악보 보기 · 파트 연주 · NWC 변환</title>
-  <meta name="claude:search" content="악보 연주 앱입니다. MusicXML 악보를 열거나 간단한 표기법으로 직접 입력하면 오선 악보로 그려 주고, 합창 파트별로 연습 모드·솔로·음소거·조옮김·빠르기 조절을 하며 들을 수 있습니다. PDF 악보를 올리면 AI가 음표를 읽어 연주할 수 있게 바꿔 주고, NoteWorthy Composer(NWC)와 MusicXML로 저장됩니다. 파트 연습기, 악보 플레이어, 합창 연습 도구.">
-  <link rel="icon" href="data:,">
+  <title>악보 리더기</title>
+  <meta name="claude:search" content="악보 리더기: 악보를 읽어 연주해 주는 앱입니다. MusicXML 악보를 열거나 간단한 표기법으로 직접 입력하면 오선 악보로 그려 주고, 합창 파트별로 연습 모드·솔로·음소거·조옮김·빠르기 조절을 하며 들을 수 있습니다. PDF 악보를 올리면 AI가 음표를 읽어 연주할 수 있게 바꿔 주고, NoteWorthy Composer(NWC)와 MusicXML로 저장됩니다. 파트 연습기, 악보 플레이어, 합창 연습 도구.">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1f2430">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="악보 리더기">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand">🎼 <b>온유 악보</b><span class="sub" id="score-title">악보를 열거나 직접 입력하세요</span></div>
+    <div class="brand"><img src="icons/icon-192.png" alt="" class="logo"> <b>악보 리더기</b><span class="sub" id="score-title">악보를 열거나 직접 입력하세요</span></div>
     <div class="actions">
       <label class="btn primary" title="PDF, MusicXML(.musicxml/.xml/.mxl) 파일 열기">
         📂 파일 열기
         <input type="file" id="file-input" accept=".pdf,.musicxml,.xml,.mxl" hidden>
       </label>
+      <button class="btn" id="btn-phone" hidden title="같은 와이파이의 휴대폰에서 이 악보 리더기를 쓰기">📱 휴대폰 연결</button>
       <button class="btn" id="btn-sample">예제 악보</button>
       <button class="btn" id="btn-export-nwc" disabled title="NoteWorthy Composer 형식으로 저장">⬇ NWC로 저장</button>
       <button class="btn" id="btn-export-xml" disabled title="MusicXML 형식으로 저장">⬇ MusicXML</button>
@@ -38,11 +44,12 @@
           <input type="file" id="file-input2" accept=".pdf,.musicxml,.xml,.mxl" hidden>
           <div class="big">📄🎵</div>
           <p class="dz-title">PDF 악보를 올려 주세요</p>
-          <p id="omr-status-line" class="muted">서버 확인 중…</p>
+          <p id="omr-status-line" class="muted">인식 기능 확인 중…</p>
           <span class="btn primary">PDF 선택하기</span>
           <p class="muted small">또는 파일을 이 곳에 끌어다 놓으세요 · MusicXML(.musicxml/.xml/.mxl)도 열 수 있습니다</p>
         </label>
-        <p><button class="btn" id="btn-sample2">예제 악보로 먼저 들어보기</button></p>
+        <p><button class="btn" id="btn-sample2">예제 악보로 먼저 들어보기</button>
+          <button class="btn" id="btn-connect" hidden>⚙ PC 연결</button></p>
       </div>
       <div id="osmd" aria-label="악보"></div>
     </section>
@@ -100,7 +107,7 @@
         <button class="btn sm" id="pdf-to-edit">보면서 입력하기 →</button>
       </div>
       <div class="notice">
-        <b>PDF 자동 인식</b> — 온유 악보 서버로 실행하면 PDF를 올리는 순간 음표를 읽어 연주할 수 있게 바꿔 줍니다.
+        <b>PDF 자동 인식</b> — 악보 리더기(Windows 프로그램 또는 서버)로 실행하면 PDF를 올리는 순간 음표를 읽어 연주할 수 있게 바꿔 줍니다.
         컴퓨터로 만든 깨끗한 PDF는 잘 읽고, 스캔·사진·손글씨 악보는 틀리는 음이 생길 수 있습니다.
         잘못 읽힌 부분은 <b>직접 입력 · 편집</b> 탭에서 “현재 악보 가져오기”로 고칠 수 있습니다.
       </div>
@@ -198,7 +205,9 @@
       <h3>인식 결과 확인</h3>
       <p class="muted small" id="parts-summary"></p>
       <div id="parts-rows"></div>
+      <label class="parts-title">제목 <input type="text" id="parts-title" maxlength="80"></label>
       <div class="parts-extra">
+        <button class="btn sm" id="parts-male" type="button" title="남성 합창 악보는 높은음자리표로 적혀 있어도 한 옥타브 낮게 부릅니다">남성 합창: 성부 모두 한 옥타브 낮게</button>
         <label>빠르기 ♩= <input type="number" id="parts-bpm" min="20" max="300" class="num"></label>
         <span class="muted small">테너 파트가 너무 높게 들리면 “한 옥타브 낮게”를 고르세요 (높은음자리표 밑의 작은 8).</span>
       </div>
@@ -209,11 +218,41 @@
     </div>
   </div>
 
+
+  <!-- PC 연결 (휴대폰 앱) -->
+  <div id="connect-modal" class="modal" hidden>
+    <div class="modal-box">
+      <h3>PC의 악보 리더기에 연결</h3>
+      <p class="muted small">PDF 인식은 PC의 <b>악보 리더기</b>가 합니다. PC와 휴대폰을 <b>같은 와이파이</b>에 연결하고,
+        PC 프로그램의 <b>📱 휴대폰 연결</b>에 나오는 주소를 적어 주세요.</p>
+      <input type="text" id="connect-url" placeholder="예: 192.168.0.10:17800" inputmode="url" autocomplete="off">
+      <p id="connect-msg" class="muted small"></p>
+      <div class="modal-actions center">
+        <button class="btn" id="connect-cancel">닫기</button>
+        <button class="btn primary" id="connect-test">연결</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 휴대폰 연결 안내 (PC 프로그램) -->
+  <div id="phone-modal" class="modal" hidden>
+    <div class="modal-box">
+      <h3>📱 휴대폰에서 쓰기</h3>
+      <p class="muted small">휴대폰을 이 PC와 <b>같은 와이파이</b>에 연결한 뒤,<br>
+        <b>악보 리더기 앱</b>의 “⚙ PC 연결”에 아래 주소를 적거나, 휴대폰 카메라로 QR을 찍어 브라우저로 여세요.</p>
+      <div id="phone-qr" class="qr"></div>
+      <p class="phone-url" id="phone-url"></p>
+      <p class="muted small" id="phone-note">처음 실행할 때 Windows 방화벽 창이 뜨면 “허용”을 눌러야 휴대폰에서 연결됩니다.</p>
+      <div class="modal-actions center"><button class="btn" id="phone-close">닫기</button></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
   <div id="drop-overlay" hidden>여기에 놓으면 파일을 엽니다</div>
 </div>
 
 <script src="vendor/jszip.min.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/opensheetmusicdisplay.min.js"></script>
 <script src="js/model.js"></script>

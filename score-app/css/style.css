@@ -154,3 +154,12 @@ input[type=range] { accent-color: var(--accent); vertical-align: middle; }
 
 .modal-actions.center { justify-content: center; }
 .omr-live { text-align: left; max-height: 160px; overflow: auto; background: #f7f3ea; border-radius: 8px; padding: 8px 10px; font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
+
+.parts-title { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; font-size: 14px; }
+.parts-title input { flex: 1; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+
+.brand .logo { width: 26px; height: 26px; border-radius: 6px; vertical-align: -6px; }
+#connect-url { width: 100%; font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
+.qr { display: flex; justify-content: center; margin: 10px 0 4px; }
+.qr img, .qr svg { width: 220px; height: 220px; image-rendering: pixelated; }
+.phone-url { font-size: 20px; font-weight: 800; letter-spacing: .3px; margin: 6px 0; word-break: break-all; }

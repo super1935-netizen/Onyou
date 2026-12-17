@@ -37,7 +37,7 @@
     const L = [];
     L.push('!NoteWorthyComposer(2.75)');
     L.push('|Editor|ActiveStaff:1|CaretIndex:1|CaretPos:0');
-    L.push('|SongInfo|Title:' + q(score.title || '') + '|Author:' + q(score.composer || '') + '|Lyricist:""|Copyright1:""|Copyright2:""|Comments:' + q('Onyou 악보 앱에서 변환'));
+    L.push('|SongInfo|Title:' + q(score.title || '') + '|Author:' + q(score.composer || '') + '|Lyricist:""|Copyright1:""|Copyright2:""|Comments:' + q('악보 리더기에서 변환'));
     L.push('|PgSetup|StaffSize:16|Zoom:4|TitlePage:Y|JustifyVertically:Y|PrintSystemSepMark:N|ExtendLastSystem:N|DurationPadding:Y|PageNumbers:0|StaffLabels:None|BarNumbers:None|StartingBar:1');
     [
       ['StaffItalic', 10, 'Y', 'Y'], ['StaffBold', 8, 'Y', 'N'], ['StaffLyric', 7.2, 'N', 'N'],

@@ -617,7 +617,7 @@
     out.push('<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">');
     out.push('<score-partwise version="3.1">');
     out.push('<work><work-title>' + esc(score.title) + '</work-title></work>');
-    out.push('<identification>' + (score.composer ? '<creator type="composer">' + esc(score.composer) + '</creator>' : '') + '<encoding><software>Onyou 악보 앱</software></encoding></identification>');
+    out.push('<identification>' + (score.composer ? '<creator type="composer">' + esc(score.composer) + '</creator>' : '') + '<encoding><software>악보 리더기</software></encoding></identification>');
     out.push('<part-list>');
     score.tracks.forEach((t, i) => {
       out.push('<score-part id="P' + (i + 1) + '"><part-name>' + esc(t.name) + '</part-name>' +
@@ -737,11 +737,26 @@
     } else if (tr.length === 4 && groups.length === 2 && staffKey[0] === staffKey[1] && staffKey[2] === staffKey[3] && clefs[0] !== 'bass' && clefs[2] === 'bass') {
       ['소프라노', '알토', '테너', '베이스'].forEach((n, i) => { if (generic(tr[i].name)) out[i].name = n; });
     } else {
+      // 피아노(보표 2개짜리 파트)와 성부를 구분해서 이름 붙이기
+      const pianoParts = new Set(tr.filter(t => (t.staff || 1) > 1 || /piano|피아노|keyboard|organ|오르간|반주/i.test(t.name)).map(t => t.partIndex || 0));
+      const voiceNo = {};
+      let nv = 0;
+      tr.forEach(t => { const pi = t.partIndex || 0; if (!pianoParts.has(pi) && voiceNo[pi] == null) voiceNo[pi] = ++nv; });
+      const divisi = (t) => { const same = tr.filter(x => (x.partIndex || 0) === (t.partIndex || 0) && (x.staff || 1) === (t.staff || 1)); return same.length > 1 ? same.indexOf(t) + 1 : 0; };
       tr.forEach((t, i) => {
-        if (generic(t.name)) out[i].name = (tr.length === 1 ? '멜로디' : '파트 ' + (i + 1)) + (t.name && /성부|손/.test(t.name) ? ' ' + t.name.replace(/^[^ ]+ ?/, '') : '');
+        const pi = t.partIndex || 0;
+        const isPiano = pianoParts.has(pi);
+        out[i].vocal = !isPiano;
+        if (generic(t.name)) {
+          const d = divisi(t);
+          if (isPiano) out[i].name = '피아노 ' + ((t.staff || 1) === 1 ? '오른손' : '왼손') + (d ? ' (성부 ' + d + ')' : '');
+          else out[i].name = (tr.length === 1 ? '멜로디' : voiceNo[pi] + '성부') + (d ? ' (나뉨 ' + d + ')' : '');
+        }
         if (/테너|tenor/i.test(t.name) && t.clef === 'treble') out[i].octave = -1;
       });
+      return out;
     }
+    out.forEach(o => { o.vocal = true; });
     return out;
   }
 

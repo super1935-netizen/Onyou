@@ -1,7 +1,23 @@
-# 온유 악보
+# 악보 리더기
 
-PDF 악보를 올리면 음표를 자동으로 읽어서 **연주하고 파트별로 들려 주는** 웹 앱입니다.
+PDF 악보를 올리면 음표를 자동으로 읽어서 **연주하고 파트별로 들려 주는** 앱입니다.
 NWC(NoteWorthy Composer)와 MusicXML로 저장할 수도 있습니다.
+
+## 내려받기 (Windows 프로그램 · Android 앱)
+
+저장소의 **Releases**에서 최신 "악보 리더기"를 내려받습니다. GitHub Actions(`.github/workflows/score-reader.yml`)가 자동으로 만듭니다.
+
+| | 파일 | PDF 자동 인식 |
+|---|---|---|
+| Windows PC | `ScoreReader-Setup-….exe` (설치 파일) | PC 안에서 바로 (인터넷 필요 없음) |
+| Android 휴대폰 | `ScoreReader.apk` | 같은 와이파이의 PC 악보 리더기에 연결해서 |
+
+- Windows: 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**. 방화벽 창은 **허용** (휴대폰 연결용).
+- 휴대폰: PC 프로그램의 **📱 휴대폰 연결** 버튼에 나오는 주소를 앱의 **⚙ PC 연결**에 적습니다.
+  앱을 설치하지 않고 QR을 찍어 휴대폰 브라우저로 열어도 됩니다.
+- iPhone 앱은 없습니다 (iPhone은 QR로 브라우저에서 사용).
+
+폴더 구성: `score-app/` 화면 · `server/` 인식 서버 · `desktop/` Windows 프로그램(Electron) · `mobile/` Android 앱(Capacitor)
 
 ## 실행 (자동 인식 포함) — Docker
 

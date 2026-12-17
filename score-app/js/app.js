@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
 
   const SAMPLE = `제목: 예제 — 4성부 찬양 연습
-작곡: 온유 악보 예제
+작곡: 악보 리더기 예제
 빠르기: 84
 박자: 4/4
 조표: G
@@ -107,6 +107,18 @@ C3/4 F3 E3 F3 | C3/1 |
       }
       return true;
     }
+    // 휴대폰 앱: 파일을 만들어 공유 창으로 (드라이브·파일·카카오톡 등에 저장)
+    const P = window.Capacitor && window.Capacitor.Plugins;
+    if (P && P.Filesystem && P.Share && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+      try {
+        const b64 = btoa(unescape(encodeURIComponent(text)));
+        const w = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
+        await P.Share.share({ title: name, files: [w.uri], dialogTitle: name + ' 저장/보내기' });
+      } catch (e) {
+        if (!/cancel/i.test(String(e && (e.message || e)))) toast('저장하지 못했습니다: ' + ((e && e.message) || e), true);
+      }
+      return true;
+    }
     const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -159,7 +171,7 @@ C3/4 F3 E3 F3 | C3/1 |
     player.setTranspose(0);
     updateKeyUI();
     $('score-title').textContent = score.title + (score.composer ? ' — ' + score.composer : '') + (sourceLabel ? '  ·  ' + sourceLabel : '');
-    document.title = score.title + ' — 온유 악보';
+    document.title = score.title + ' — 악보 리더기';
     ['btn-export-nwc', 'btn-export-xml', 'btn-play', 'btn-stop', 'btn-mixer', 'key-down', 'key-up', 'key-val'].forEach(id => { $(id).disabled = false; });
     $('seek').disabled = false;
     $('loop-to').value = Math.min(4, score.measureStarts.length);
@@ -168,14 +180,44 @@ C3/4 F3 E3 F3 | C3/1 |
     updatePos(0);
     $('score-empty').hidden = true;
     switchTab('score');
+    await drawScore(xml, score);
+  }
+
+  /** 화면용 MusicXML 정리: 악보 인식 결과의 8va(옥타브 이동) 표시는 그리기 라이브러리를 멈추게 할 수 있어 뺌.
+   *  (음높이는 이미 실제 음으로 적혀 있어 연주에는 영향 없음) */
+  function cleanForDisplay(xml) {
+    if (xml.indexOf('octave-shift') < 0) return xml;
     try {
-      const o = ensureOSMD();
-      await o.load(xml);
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      Array.from(doc.getElementsByTagName('octave-shift')).forEach(os => {
+        const dt = os.parentNode, dir = dt && dt.parentNode;
+        if (dt) dt.removeChild(os);
+        if (dt && !dt.children.length && dir) dir.removeChild(dt);
+        if (dir && dir.tagName === 'direction' && !Array.from(dir.children).some(c => c.tagName === 'direction-type') && dir.parentNode) dir.parentNode.removeChild(dir);
+      });
+      return new XMLSerializer().serializeToString(doc);
+    } catch (e) { return xml; }
+  }
+  /** 악보 그리기. 실패하면 앱이 변환한 악보로 다시 시도 */
+  async function drawScore(xml, score) {
+    const o = ensureOSMD();
+    try {
+      await o.load(cleanForDisplay(xml));
       o.render();
       setupCursor();
+      return true;
+    } catch (e) {
+      console.warn('원본 악보 그리기 실패, 변환본으로 다시 시도', e);
+    }
+    try {
+      await o.load(M.scoreToMusicXML(score));
+      o.render();
+      setupCursor();
+      return true;
     } catch (e) {
       console.error(e);
-      toast('악보 그리기 중 문제가 생겼습니다: ' + e.message + ' (연주와 NWC 변환은 가능합니다)', true);
+      toast('악보를 화면에 그리지 못했습니다 (연주와 NWC 변환은 가능합니다): ' + e.message, true);
+      return false;
     }
   }
 
@@ -343,21 +385,108 @@ C3/4 F3 E3 F3 | C3/1 |
 
   /* ---------- PDF 자동 인식 (서버의 Audiveris) ---------- */
   state.omr = false;
+  // 휴대폰 앱(Capacitor)인지: 이 경우 인식은 같은 와이파이의 PC 악보 리더기에 맡김
+  const isApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const isLocalHost = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const DEFAULT_PORT = 17800;
+  function apiBase() {
+    const b = store.get('onyou-api-base');
+    if (b) return b;
+    return isApp || location.protocol === 'file:' ? null : '';
+  }
+  function api(path) { const b = apiBase(); return (b == null ? '' : b) + path; }
+  function normalizeBase(v) {
+    v = String(v || '').trim();
+    if (!v) return '';
+    if (!/^https?:\/\//i.test(v)) v = 'http://' + v;
+    try {
+      const u = new URL(v);
+      if (!u.port && u.protocol === 'http:' && !/\.[a-z]{2,}$/i.test(u.hostname)) u.port = String(DEFAULT_PORT);
+      return u.origin + '/';
+    } catch (e) { return ''; }
+  }
+  async function fetchTimeout(url, opts, ms) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms || 5000);
+    try { return await fetch(url, { ...(opts || {}), signal: ctl.signal }); } finally { clearTimeout(t); }
+  }
   async function checkServer() {
     const line = $('omr-status-line');
-    try {
-      const r = await fetch('api/health', { cache: 'no-store' });
-      const j = await r.json();
-      state.omr = !!j.audiveris;
-    } catch (e) { state.omr = false; }
+    state.omr = false;
+    if (apiBase() != null) {
+      try {
+        const r = await fetchTimeout(api('api/health'), { cache: 'no-store' }, 5000);
+        const j = await r.json();
+        state.omr = !!j.audiveris;
+      } catch (e) { state.omr = false; }
+    }
     const ai = state.omr ? null : await getAI();
+    const remote = !!store.get('onyou-api-base');
     line.innerHTML = state.omr
-      ? '<span class="ok-dot">●</span> 자동 인식 사용 가능 — 올리면 음표를 읽어 바로 연주합니다'
+      ? '<span class="ok-dot">●</span> 자동 인식 사용 가능' + (remote ? ' (PC에 연결됨)' : '') + ' — 올리면 음표를 읽어 바로 연주합니다'
       : ai
         ? '<span class="ok-dot">●</span> AI 인식 사용 가능 — Claude가 PDF 악보를 읽어 연주할 수 있게 바꿉니다'
-        : '<span class="warn-dot">●</span> 인식 서버에 연결되지 않았습니다. PDF는 보기만 됩니다 (MusicXML은 바로 연주 가능)';
+        : isApp || remote
+          ? '<span class="warn-dot">●</span> PC의 악보 리더기에 연결되지 않았습니다. “⚙ PC 연결”을 눌러 주세요 (MusicXML은 바로 연주 가능)'
+          : '<span class="warn-dot">●</span> 인식 서버에 연결되지 않았습니다. PDF는 보기만 됩니다 (MusicXML은 바로 연주 가능)';
+    $('btn-connect').hidden = !(isApp || remote || (!state.omr && !ai));
+    if (state.omr && isLocalHost && !isApp) showPhoneButton();
   }
   checkServer();
+
+  /* PC 연결 (휴대폰 앱) */
+  $('btn-connect').onclick = () => {
+    $('connect-url').value = (store.get('onyou-api-base') || '').replace(/^http:\/\//, '').replace(/\/$/, '');
+    $('connect-msg').textContent = '';
+    $('connect-modal').hidden = false;
+  };
+  $('connect-cancel').onclick = () => { $('connect-modal').hidden = true; };
+  $('connect-test').onclick = async () => {
+    const raw = $('connect-url').value;
+    if (!raw.trim()) { store.set('onyou-api-base', ''); $('connect-modal').hidden = true; checkServer(); return; }
+    const base = normalizeBase(raw);
+    if (!base) { $('connect-msg').textContent = '주소를 이해할 수 없습니다. 예: 192.168.0.10:17800'; return; }
+    $('connect-msg').textContent = base + ' 에 연결하는 중…';
+    try {
+      const r = await fetchTimeout(base + 'api/health', { cache: 'no-store' }, 6000);
+      const j = await r.json();
+      if (!j.audiveris) throw new Error('악보 인식 기능이 꺼져 있습니다');
+      store.set('onyou-api-base', base);
+      $('connect-modal').hidden = true;
+      toast('PC의 악보 리더기에 연결했습니다. 이제 PDF를 올리면 PC가 인식합니다.');
+      checkServer();
+    } catch (e) {
+      $('connect-msg').textContent = '연결하지 못했습니다. PC에서 악보 리더기가 켜져 있는지, 같은 와이파이인지, 주소가 맞는지 확인해 주세요.' + (e && e.message && e.name !== 'AbortError' ? ' (' + e.message + ')' : '');
+    }
+  };
+
+  /* 휴대폰 연결 안내 (PC 프로그램) */
+  async function showPhoneButton() {
+    try {
+      const r = await fetchTimeout(api('api/info'), { cache: 'no-store' }, 3000);
+      const j = await r.json();
+      if (!j.lan || !j.lan.length) return;
+      state.phoneUrl = 'http://' + j.lan[0] + ':' + j.port;
+      state.phoneAlt = j.lan.slice(1).map(ip => ip + ':' + j.port);
+      $('btn-phone').hidden = false;
+    } catch (e) { /* 없음 */ }
+  }
+  $('btn-phone').onclick = () => {
+    if (!state.phoneUrl) return;
+    const box = $('phone-qr');
+    box.innerHTML = '';
+    try {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(state.phoneUrl);
+      qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    } catch (e) { box.textContent = ''; }
+    $('phone-url').textContent = state.phoneUrl.replace(/^http:\/\//, '');
+    $('phone-note').textContent = '처음 실행할 때 Windows 방화벽 창이 뜨면 “허용”을 눌러야 휴대폰에서 연결됩니다.' +
+      (state.phoneAlt.length ? ' 연결이 안 되면 다른 주소도 시도해 보세요: ' + state.phoneAlt.join(', ') : '');
+    $('phone-modal').hidden = false;
+  };
+  $('phone-close').onclick = () => { $('phone-modal').hidden = true; };
 
   let omrToken = 0;
   function omrUI(title, msg, failed) {
@@ -375,7 +504,7 @@ C3/4 F3 E3 F3 | C3/1 |
     const token = ++omrToken;
     omrUI('악보를 읽는 중…', 'PDF를 서버로 보내고 있습니다.');
     try {
-      const up = await fetch('api/omr', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file });
+      const up = await fetch(api('api/omr'), { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file });
       const uj = await up.json().catch(() => ({}));
       if (!up.ok) throw new Error(uj.error || ('업로드 실패 (' + up.status + ')'));
       const id = uj.id;
@@ -383,7 +512,7 @@ C3/4 F3 E3 F3 | C3/1 |
       for (;;) {
         await new Promise(r => setTimeout(r, 1500));
         if (token !== omrToken) return;
-        const r = await fetch('api/omr/' + id, { cache: 'no-store' });
+        const r = await fetch(api('api/omr/' + id), { cache: 'no-store' });
         st = await r.json();
         if (!r.ok) throw new Error(st.error || '상태 확인 실패');
         if (st.status === 'queued') omrUI('잠시 기다려 주세요', '앞에 ' + st.position + '개의 악보가 인식 중입니다.');
@@ -391,7 +520,7 @@ C3/4 F3 E3 F3 | C3/1 |
         else break;
       }
       if (st.status === 'error') throw new Error(st.message || '인식에 실패했습니다.');
-      const res = await fetch('api/omr/' + id + '/result?n=0', { cache: 'no-store' });
+      const res = await fetch(api('api/omr/' + id + '/result?n=0'), { cache: 'no-store' });
       if (!res.ok) throw new Error('결과를 받지 못했습니다.');
       const xml = await M.readMXL(await res.arrayBuffer());
       if (token !== omrToken) return;
@@ -590,6 +719,88 @@ C3/4 F3 E3 F3 | C3/1 |
     }
   }
 
+  /** 파트 확인 결과(이름·옥타브·제목·빠르기)를 원본 MusicXML에 직접 반영. 파트 일부만 옥타브를 바꾸는 등 표현할 수 없으면 null */
+  function patchXml(xml, score, octs) {
+    try {
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) return null;
+      const root = doc.documentElement;
+      const parts = Array.from(root.children).filter(e => e.tagName === 'part');
+      const scoreParts = Array.from(doc.getElementsByTagName('score-part'));
+      const byPart = new Map();
+      score.tracks.forEach((t, i) => {
+        const pi = t.partIndex != null ? t.partIndex : i;
+        if (!byPart.has(pi)) byPart.set(pi, []);
+        byPart.get(pi).push(i);
+      });
+      for (const [pi, idxs] of byPart) {
+        const part = parts[pi];
+        if (!part) return null;
+        const o = octs[idxs[0]] || 0;
+        if (idxs.some(i => (octs[i] || 0) !== o)) return null; // 파트 안에서 서로 다르게 옮김
+        if (o) {
+          Array.from(part.getElementsByTagName('pitch')).forEach(pt => {
+            const oc = pt.getElementsByTagName('octave')[0];
+            if (oc) oc.textContent = String(parseInt(oc.textContent, 10) + o);
+          });
+          // 쉼표 표시 위치도 같이 옮김 (안 그러면 오선 밖에 그려짐)
+          Array.from(part.getElementsByTagName('display-octave')).forEach(d => {
+            d.textContent = String(parseInt(d.textContent, 10) + o);
+          });
+          if (o === -1) Array.from(part.getElementsByTagName('clef')).forEach(c => {
+            const sign = c.getElementsByTagName('sign')[0];
+            if (!sign || sign.textContent.trim() !== 'G' || c.getElementsByTagName('clef-octave-change').length) return;
+            const co = doc.createElementNS(root.namespaceURI, 'clef-octave-change');
+            co.textContent = '-1';
+            const line = c.getElementsByTagName('line')[0];
+            if (line && line.nextSibling) c.insertBefore(co, line.nextSibling); else c.appendChild(co);
+          });
+        }
+        // 파트 이름: 한 파트에 트랙이 여럿이면 공통 이름(괄호, 오른손/왼손 뺀 것)
+        const names = idxs.map(i => score.tracks[i].name);
+        let nm = names[0];
+        if (names.length > 1) nm = names[0].replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*(오른손|왼손)(\/위|\/아래)?$/, '');
+        const sp = scoreParts[pi];
+        if (sp) {
+          let pn = sp.getElementsByTagName('part-name')[0];
+          if (!pn) { pn = doc.createElementNS(root.namespaceURI, 'part-name'); sp.insertBefore(pn, sp.firstChild); }
+          pn.textContent = nm;
+          const ab = sp.getElementsByTagName('part-abbreviation')[0];
+          if (ab) ab.textContent = nm;
+        }
+      }
+      // 제목
+      let work = root.getElementsByTagName('work')[0];
+      if (!work) { work = doc.createElementNS(root.namespaceURI, 'work'); root.insertBefore(work, root.firstElementChild); }
+      let wt = work.getElementsByTagName('work-title')[0];
+      if (!wt) { wt = doc.createElementNS(root.namespaceURI, 'work-title'); work.appendChild(wt); }
+      wt.textContent = score.title;
+      const mt = root.getElementsByTagName('movement-title')[0];
+      if (mt) mt.parentNode.removeChild(mt);
+      // 인식된 제목/부제 글자(깨진 경우가 많음)는 지우고 위 제목만 표시
+      const pw = parseFloat((root.getElementsByTagName('page-width')[0] || {}).textContent) || 1400;
+      Array.from(root.getElementsByTagName('credit')).forEach(cr => {
+        const ty = cr.getElementsByTagName('credit-type')[0];
+        const typ = ty && ty.textContent.trim();
+        const w = cr.getElementsByTagName('credit-words')[0];
+        const txt = w ? w.textContent.trim() : '';
+        const x = w ? parseFloat(w.getAttribute('default-x')) : NaN;
+        const centered = !isNaN(x) && Math.abs(x - pw / 2) < pw * 0.15;      // 가운데 = 제목/부제 자리
+        const readable = /[가-힣]{2,}|[A-Za-z]{3,}|\d{4}[.\-/]\d/.test(txt);   // 깨진 글자 걸러내기
+        const page = parseInt(cr.getAttribute('page') || '1', 10);
+        if (typ === 'title' || typ === 'subtitle' || centered || !readable || page > 1) cr.parentNode.removeChild(cr);
+      });
+      // 빠르기 표시
+      const bpm0 = Math.round(score.tempos[0].bpm);
+      const pmin = root.getElementsByTagName('per-minute')[0];
+      if (pmin) pmin.textContent = String(bpm0);
+      return new XMLSerializer().serializeToString(doc);
+    } catch (e) {
+      console.warn('patchXml', e);
+      return null;
+    }
+  }
+
   function openPartsDialog(score, xml, label, movements) {
     const sug = M.suggestParts(score);
     const rows = $('parts-rows');
@@ -612,6 +823,19 @@ C3/4 F3 E3 F3 | C3/1 |
       rows.appendChild(row);
     });
     $('parts-bpm').value = Math.round(score.tempos[0].bpm);
+    // 제목: 인식이 깨졌으면 비워 두고 고치게 함
+    const tGood = score.title && score.title !== '제목 없음' && /[가-힣]{2,}|[A-Za-z]{3,}/.test(score.title);
+    $('parts-title').value = tGood ? score.title : '';
+    $('parts-title').placeholder = '곡 제목을 입력하세요';
+    const vocalIdx = sug.map((x, i) => (x.vocal ? i : -1)).filter(i => i >= 0);
+    $('parts-male').hidden = !vocalIdx.length || score.tracks.length < 2;
+    $('parts-male').onclick = () => {
+      const sels = Array.from(rows.children).map(r => r.querySelector('select'));
+      const allDown = vocalIdx.every(i => sels[i].value === '-1');
+      vocalIdx.forEach(i => { sels[i].value = allDown ? '0' : '-1'; sels[i].onchange(); });
+      $('parts-male').classList.toggle('on', !allDown);
+    };
+    $('parts-male').classList.remove('on');
     $('parts-summary').textContent = '파트 ' + score.tracks.length + '개 · ' + score.measureStarts.length + '마디를 읽었습니다. 이름과 음높이를 확인해 주세요.' +
       (movements > 1 ? ' (악장/곡이 ' + movements + '개로 나뉘어 첫 번째만 열었습니다)' : '') +
       (sug.some(s => s.octave) ? ' 테너 파트를 한 옥타브 낮게 고쳐 두었습니다.' : '');
@@ -620,21 +844,27 @@ C3/4 F3 E3 F3 | C3/1 |
     $('parts-ok').onclick = async () => {
       $('parts-modal').hidden = true;
       let changed = false;
+      const octs = [];
       Array.from(rows.children).forEach((row, i) => {
         const t = score.tracks[i];
         const nm = row.querySelector('input').value.trim() || t.name;
         if (nm !== t.name) { t.name = nm; changed = true; }
         const o = parseInt(row.querySelector('select').value, 10);
+        octs[i] = o;
         if (o) { M.shiftTrackOctave(t, o); changed = true; }
       });
+      const ttl = $('parts-title').value.trim();
+      if (ttl && ttl !== score.title) { score.title = ttl; changed = true; }
       const bpm = parseFloat($('parts-bpm').value);
       if (bpm > 0 && Math.abs(bpm - score.tempos[0].bpm) > 0.5) {
         const ratio = bpm / score.tempos[0].bpm;
         score.tempos.forEach(tp => { tp.bpm *= ratio; });
         changed = true;
       }
-      // 고친 내용이 있으면 고친 악보로 다시 그림
-      await showScore(score, changed ? M.scoreToMusicXML(score) : xml, label);
+      // 고친 내용이 있으면: 가능하면 원본 MusicXML에 직접 반영(모양 유지), 안 되면 변환본으로
+      let outXml = xml;
+      if (changed) outXml = patchXml(xml, score, octs) || M.scoreToMusicXML(score);
+      await showScore(score, outXml, label);
       toast('▶ 를 눌러 들어보세요. 🎚 파트에서 내 파트만 크게 들을 수 있습니다.');
     };
     $('parts-skip').onclick = async () => {
@@ -752,9 +982,8 @@ C3/4 F3 E3 F3 | C3/1 |
     keyRenderTimer = setTimeout(async () => {
       if (!osmd) return;
       try {
-        await osmd.load(currentView().xml);
-        osmd.render();
-        setupCursor();
+        const v = currentView();
+        await drawScore(v.xml, v.score);
         moveCursorTo(player.currentQ());
       } catch (e) { console.error(e); toast('조옮김한 악보를 그리지 못했습니다: ' + e.message, true); }
     }, 500);
@@ -872,5 +1101,5 @@ C3/4 F3 E3 F3 | C3/1 |
   $('others-level').oninput = (e) => player.setOthersLevel(e.target.value / 100);
 
   // 테스트/디버깅용
-  window.__onyou = { state, player, M };
+  window.__onyou = { state, player, M, openPartsDialog };
 })();

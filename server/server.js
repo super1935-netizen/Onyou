@@ -1,5 +1,5 @@
 /*
- * 온유 악보 서버
+ * 악보 리더기 서버
  *  - score-app(웹 화면)을 제공하고
  *  - PDF 악보를 Audiveris(악보 인식 프로그램)로 MusicXML(.mxl)로 바꿔 줍니다.
  *
@@ -35,6 +35,10 @@ const { spawn } = require('child_process');
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const AUDIVERIS = process.env.AUDIVERIS_CMD || 'Audiveris';
+// Windows 데스크톱 앱: .bat 대신 함께 들어 있는 Java로 Audiveris를 바로 실행
+const AUDIVERIS_JAVA = process.env.AUDIVERIS_JAVA || '';   // java 실행 파일 경로
+const AUDIVERIS_HOME = process.env.AUDIVERIS_HOME || '';   // Audiveris 폴더 (lib/ 가 있는 곳)
+const APP_NAME = '악보 리더기';
 const OMR_LANG = process.env.OMR_LANG || 'eng+kor';
 const CONCURRENCY = Math.max(1, parseInt(process.env.OMR_CONCURRENCY || '1', 10));
 const TIMEOUT_MS = parseInt(process.env.OMR_TIMEOUT_SEC || '600', 10) * 1000;
@@ -57,11 +61,27 @@ let running = 0;
 
 function log(...a) { console.log(new Date().toISOString(), ...a); }
 
+/** Audiveris 실행: [명령, 인자] */
+function audiverisCommand(args) {
+  if (AUDIVERIS_JAVA && AUDIVERIS_HOME) {
+    return [AUDIVERIS_JAVA, [
+      '--add-exports=java.desktop/sun.awt.image=ALL-UNNAMED', '--enable-native-access=ALL-UNNAMED',
+      '-Djava.awt.headless=true', '-Xmx' + (process.env.OMR_JAVA_MEMORY || '2g'),
+      '-cp', path.join(AUDIVERIS_HOME, 'lib', '*'), 'Audiveris', ...args,
+    ]];
+  }
+  return [AUDIVERIS, args];
+}
+
 let audiverisOk = null;
 function checkAudiveris() {
+  if (AUDIVERIS_JAVA && AUDIVERIS_HOME) {
+    return Promise.resolve(fs.existsSync(AUDIVERIS_JAVA) && fs.existsSync(path.join(AUDIVERIS_HOME, 'lib')));
+  }
   return new Promise((resolve) => {
     let done = false;
-    const p = spawn(AUDIVERIS, ['-help'], { stdio: 'ignore' });
+    const [cmd, a] = audiverisCommand(['-help']);
+    const p = spawn(cmd, a, { stdio: 'ignore', windowsHide: true });
     const t = setTimeout(() => { if (!done) { done = true; p.kill('SIGKILL'); resolve(true); } }, 20000);
     p.on('error', () => { if (!done) { done = true; clearTimeout(t); resolve(false); } });
     p.on('exit', () => { if (!done) { done = true; clearTimeout(t); resolve(true); } });
@@ -99,7 +119,8 @@ async function runJob(job) {
   log('job', job.id, 'start');
   const logs = [];
   const code = await new Promise((resolve, reject) => {
-    const p = spawn(AUDIVERIS, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const [cmd, a] = audiverisCommand(args);
+    const p = spawn(cmd, a, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const keep = (d) => { logs.push(d.toString()); if (logs.length > 400) logs.shift(); };
     p.stdout.on('data', keep);
     p.stderr.on('data', keep);
@@ -136,9 +157,28 @@ async function cleanup() {
 setInterval(cleanup, 5 * 60 * 1000).unref();
 
 /* ---------------- HTTP ---------------- */
+// 휴대폰 앱(다른 주소에서 열린 화면)도 인식 API를 쓸 수 있게 허용
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Private-Network': 'true',
+  'Access-Control-Max-Age': '600',
+};
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family === 'IPv4' && !a.internal && !/^169\.254\./.test(a.address)) out.push(a.address);
+    }
+  }
+  // 집/회사 와이파이 주소(192.168.x, 10.x, 172.16~31.x)를 앞으로
+  const priv = (ip) => /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) ? 0 : 1;
+  return out.sort((x, y) => priv(x) - priv(y));
+}
 function sendJSON(res, code, obj) {
   const body = JSON.stringify(obj);
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) });
+  res.writeHead(code, { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) });
   res.end(body);
 }
 
@@ -210,8 +250,12 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   try {
+    if (p.startsWith('/api/') && req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     if (p === '/api/health' && req.method === 'GET') {
-      return sendJSON(res, 200, { ok: true, audiveris: !!audiverisOk, queue: queue.length, running });
+      return sendJSON(res, 200, { ok: true, app: APP_NAME, audiveris: !!audiverisOk, queue: queue.length, running });
+    }
+    if (p === '/api/info' && req.method === 'GET') {
+      return sendJSON(res, 200, { app: APP_NAME, port: currentPort, lan: lanAddresses() });
     }
     if (p === '/api/omr' && req.method === 'POST') return await handleUpload(req, res);
     let m;
@@ -225,7 +269,7 @@ const server = http.createServer(async (req, res) => {
       if (!job || job.status !== 'done') return sendJSON(res, 404, { error: '결과가 없습니다.' });
       const n = Math.max(0, Math.min(job.results.length - 1, parseInt(url.searchParams.get('n') || '0', 10) || 0));
       const data = await fsp.readFile(job.results[n]);
-      res.writeHead(200, { 'Content-Type': 'application/vnd.recordare.musicxml', 'Content-Length': data.length, 'Cache-Control': 'no-store' });
+      res.writeHead(200, { ...CORS, 'Content-Type': 'application/vnd.recordare.musicxml', 'Content-Length': data.length, 'Cache-Control': 'no-store' });
       return res.end(data);
     }
     if (p.startsWith('/api/')) return sendJSON(res, 404, { error: '없는 주소입니다.' });
@@ -238,11 +282,30 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-(async () => {
+let currentPort = PORT;
+/** 서버 시작. 포트가 쓰이고 있으면 다음 번호로 (최대 20번). 실제 포트를 돌려줌 */
+async function start(port = PORT, host = HOST) {
   await fsp.mkdir(WORK_DIR, { recursive: true });
   audiverisOk = await checkAudiveris();
-  server.listen(PORT, HOST, () => {
-    log('온유 악보 서버: http://' + (HOST === '0.0.0.0' ? 'localhost' : HOST) + ':' + PORT);
-    log('Audiveris:', audiverisOk ? '사용 가능 (' + AUDIVERIS + ')' : '찾을 수 없음 — PDF 자동 인식이 꺼집니다');
-  });
-})();
+  for (let p = port, tries = 0; tries < 20; p++, tries++) {
+    try {
+      await new Promise((resolve, reject) => {
+        const onErr = (e) => { server.off('listening', onOk); reject(e); };
+        const onOk = () => { server.off('error', onErr); resolve(); };
+        server.once('error', onErr);
+        server.once('listening', onOk);
+        server.listen(p, host);
+      });
+      currentPort = p;
+      log(APP_NAME + ' 서버: http://' + (host === '0.0.0.0' ? 'localhost' : host) + ':' + p);
+      log('Audiveris:', audiverisOk ? '사용 가능' : '찾을 수 없음 — PDF 자동 인식이 꺼집니다');
+      return p;
+    } catch (e) {
+      if (e.code !== 'EADDRINUSE') throw e;
+    }
+  }
+  throw new Error('사용할 수 있는 포트가 없습니다');
+}
+
+module.exports = { start, lanAddresses };
+if (require.main === module) start().catch(e => { console.error(e); process.exit(1); });
