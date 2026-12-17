@@ -151,3 +151,6 @@ input[type=range] { accent-color: var(--accent); vertical-align: middle; }
 .keyctl { display: inline-flex; align-items: center; gap: 4px; }
 .keyctl .keyval { min-width: 116px; justify-content: center; font-variant-numeric: tabular-nums; }
 .keyctl .keyval.changed { background: #fbf3df; border-color: var(--accent-2); font-weight: 700; }
+
+.modal-actions.center { justify-content: center; }
+.omr-live { text-align: left; max-height: 160px; overflow: auto; background: #f7f3ea; border-radius: 8px; padding: 8px 10px; font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }

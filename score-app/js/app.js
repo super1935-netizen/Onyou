@@ -251,6 +251,7 @@ C3/4 F3 E3 F3 | C3/1 |
       if (ext === 'pdf') {
         const viewing = openPDF(file, !state.omr).catch(e => { console.warn(e); });
         if (state.omr) await recognizePDF(file);
+        else if (await getAI()) { await viewing; offerAI(file); }
         else {
           await viewing;
           toast('이 화면에서는 PDF 자동 인식을 쓸 수 없습니다 (인식 서버 없음). PDF 원본 탭의 안내를 참고하세요.', true);
@@ -349,9 +350,12 @@ C3/4 F3 E3 F3 | C3/1 |
       const j = await r.json();
       state.omr = !!j.audiveris;
     } catch (e) { state.omr = false; }
+    const ai = state.omr ? null : await getAI();
     line.innerHTML = state.omr
       ? '<span class="ok-dot">●</span> 자동 인식 사용 가능 — 올리면 음표를 읽어 바로 연주합니다'
-      : '<span class="warn-dot">●</span> 인식 서버에 연결되지 않았습니다. PDF는 보기만 됩니다 (MusicXML은 바로 연주 가능)';
+      : ai
+        ? '<span class="ok-dot">●</span> AI 인식 사용 가능 — Claude가 PDF 악보를 읽어 연주할 수 있게 바꿉니다'
+        : '<span class="warn-dot">●</span> 인식 서버에 연결되지 않았습니다. PDF는 보기만 됩니다 (MusicXML은 바로 연주 가능)';
   }
   checkServer();
 
@@ -362,8 +366,10 @@ C3/4 F3 E3 F3 | C3/1 |
     $('omr-msg').textContent = msg;
     $('omr-spinner').classList.toggle('stop', !!failed);
     $('omr-cancel').textContent = failed ? '닫기' : '취소';
+    $('omr-start').hidden = true;
+    $('omr-live').hidden = true;
   }
-  $('omr-cancel').onclick = () => { omrToken++; $('omr-modal').hidden = true; };
+  $('omr-cancel').onclick = () => { omrToken++; if (aiCtl) aiCtl.abort(); $('omr-modal').hidden = true; };
 
   async function recognizePDF(file) {
     const token = ++omrToken;
@@ -399,6 +405,188 @@ C3/4 F3 E3 F3 | C3/1 |
       if (token !== omrToken) return;
       console.error(e);
       omrUI('인식하지 못했습니다', e.message + '  — PDF 원본 탭에서 원본을 보거나, 직접 입력 탭에서 보면서 입력할 수 있습니다.', true);
+    }
+  }
+
+  /* ---------- AI 인식 (claude.ai 아티팩트 안에서: Claude가 악보 이미지를 읽음) ---------- */
+  let aiPromise = null, aiCtl = null;
+  function getAI() {
+    if (aiPromise) return aiPromise;
+    aiPromise = (async () => {
+      if (!window.claude || typeof window.claude.use !== 'function') return null;
+      try {
+        const s = await window.claude.use('sample');
+        if (!s) return null;
+        const lim = await s.limits().catch(() => null);
+        if (!lim || !lim.images) return null;
+        return { sample: s, maxImages: lim.images.maxCount || 1 };
+      } catch (e) { return null; }
+    })();
+    return aiPromise;
+  }
+
+  const AI_FORMAT = `출력 형식 (이 앱의 악보 표기법, 다른 말은 쓰지 말 것):
+제목: (제목)
+빠르기: (♩ 기준 숫자, 표시가 없으면 90)
+박자: 4/4
+조표: (샵 개수는 양수, 플랫 개수는 음수 숫자. 예: 샵 2개 → 2, 플랫 3개 → -3, 없으면 0)
+
+[파트이름] 음자리표
+음표들...
+
+- 음자리표: 높은음 / 낮은음 / 테너 (높은음자리표 아래 작은 8이 있는 보표) / 알토
+- 음표: 음이름(C D E F G A B) + 임시표(# b n) + 옥타브 숫자 / 길이. 가운데 도 = C4.
+  길이: 1=온음표 2=2분 4=4분 8=8분 16=16분, 점음표는 뒤에 . (예 G4/4.), 셋잇단은 t (예 C5/8t)
+- 쉼표: r/4, 화음: (C4 E4 G4)/2, 붙임줄: 앞 음 뒤에 ~ (예 G4/2~ G4/4), 마디선: |
+- 조표가 붙는 음에는 임시표를 쓰지 않는다 (조표가 G면 F4라고만 써도 F#). 악보에 직접 적힌 임시표만 쓴다.
+- '테너' 음자리표 보표는 적힌 그대로의 음이름·옥타브로 쓴다 (앱이 한 옥타브 낮춰 연주함).
+- 가사, 셈여림, 연주 기호는 쓰지 않는다. 도돌이표는 무시하고 적힌 순서대로.
+- 보표마다 [파트이름] 블록을 하나씩. 한 보표에 성부가 둘(기둥 위/아래)이면 위 성부와 아래 성부를 별도 파트로 나눈다
+  (예: 4성부 합창이 두 보표면 소프라노·알토 / 테너·베이스, 이때 테너는 '낮은음').
+- 파트 이름은 악보에 적힌 이름을 한국어로(소프라노, 알토, 테너, 베이스, 피아노 오른손 등). 없으면 파트1, 파트2.
+- 각 마디는 박자표에 맞게 길이를 정확히 맞춘다. 못갖춘마디는 실제 길이대로.`;
+
+  /** 캔버스에서 가운데쯤의 가장 하얀 가로줄 위치(오선 사이)를 찾음 */
+  function findSplitRow(canvas) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const y0 = Math.floor(h * 0.35), y1 = Math.floor(h * 0.65);
+    const data = ctx.getImageData(0, y0, w, y1 - y0).data;
+    let best = Math.floor(h / 2), bestDark = Infinity;
+    for (let y = 0; y < y1 - y0; y++) {
+      let dark = 0;
+      for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4; if (data[i] + data[i + 1] + data[i + 2] < 600) dark++; }
+      // 가운데에 가까울수록 약간 우대
+      const score = dark + Math.abs(y + y0 - h / 2) / h * 4;
+      if (score < bestDark) { bestDark = score; best = y + y0; }
+    }
+    return best;
+  }
+  function cropToBlob(canvas, y, hgt) {
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = hgt;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+    cx.drawImage(canvas, 0, y, canvas.width, hgt, 0, 0, canvas.width, hgt);
+    return new Promise(r => c.toBlob(b => r(b), 'image/png'));
+  }
+  async function pageImages(pageNo) {
+    const page = await state.pdf.getPage(pageNo);
+    const vp1 = page.getViewport({ scale: 1 });
+    const scale = 1800 / vp1.width; // 가로 1800px 정도로 그림
+    const vp = page.getViewport({ scale });
+    const c = document.createElement('canvas');
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: cx, viewport: vp }).promise;
+    const split = findSplitRow(c);
+    return [await cropToBlob(c, 0, split), await cropToBlob(c, split, c.height - split)];
+  }
+
+  /** 여러 쪽의 결과를 파트별로 이어 붙임 */
+  function mergePages(texts) {
+    const header = [];
+    const parts = new Map(); // name → {head, lines}
+    texts.forEach((t, pi) => {
+      let cur = null;
+      t.replace(/```[a-z]*\n?/g, '').split(/\r?\n/).forEach(line => {
+        const l = line.trim();
+        if (!l) return;
+        const m = l.match(/^\[([^\]]+)\]/);
+        if (m) {
+          const name = m[1].trim();
+          if (!parts.has(name)) parts.set(name, { head: l, lines: [] });
+          cur = parts.get(name);
+          return;
+        }
+        if (!cur) { if (pi === 0 && /^(제목|작곡|빠르기|박자|조표)\s*[:：]/.test(l)) header.push(l); return; }
+        if (/^(제목|작곡|빠르기)\s*[:：]/.test(l)) return;
+        cur.lines.push(l);
+      });
+      // 쪽이 끝날 때 마디선이 없으면 붙여 줌
+      parts.forEach(p => { const last = p.lines[p.lines.length - 1]; if (last && !/\|\s*$/.test(last) && !/^(박자|조표)/.test(last)) p.lines[p.lines.length - 1] = last + ' |'; });
+    });
+    const out = header.slice();
+    parts.forEach(p => { out.push(''); out.push(p.head); p.lines.forEach(l => out.push(l)); });
+    return out.join('\n') + '\n';
+  }
+
+  function offerAI(file) {
+    omrUI('AI로 악보를 읽을까요?', 'PDF ' + state.pdf.numPages + '쪽을 Claude가 보고 음표로 바꿉니다. 회원님의 Claude 사용량이 쓰이며, 한 쪽에 30초~2분 정도 걸립니다. 처음 한 번은 허용 여부를 묻습니다.');
+    $('omr-spinner').classList.add('stop');
+    $('omr-cancel').textContent = '닫기';
+    $('omr-start').hidden = false;
+    $('omr-start').textContent = '✨ AI로 음표 읽기';
+    $('omr-start').onclick = () => recognizeWithAI(file);
+  }
+
+  async function recognizeWithAI(file) {
+    const ai = await getAI();
+    if (!ai) return;
+    const token = ++omrToken;
+    const n = Math.min(state.pdf.numPages, 12);
+    const texts = [];
+    let partHeads = '';
+    try {
+      for (let pg = 1; pg <= n; pg++) {
+        omrUI('AI가 악보를 읽는 중…', pg + ' / ' + n + '쪽 이미지를 준비하고 있습니다.');
+        const imgs = await pageImages(pg);
+        if (token !== omrToken) return;
+        const images = ai.maxImages >= 2 ? imgs : imgs.slice(0, 1);
+        const prompt = 'PDF 악보의 ' + pg + '쪽' + (n > 1 ? ' (전체 ' + n + '쪽 중)' : '') + '을 ' +
+          (images.length > 1 ? '위쪽 절반(첫 번째 이미지)과 아래쪽 절반(두 번째 이미지)으로 나눈 그림입니다. ' : '그림입니다. ') +
+          '이 쪽에 적힌 모든 음표를 빠짐없이 아래 형식으로 옮겨 적어 주세요.\n' +
+          (pg > 1 && partHeads ? '앞쪽에서 이어지는 곡입니다. 제목/빠르기 줄은 쓰지 말고, 파트 머리말은 반드시 다음과 똑같이 쓰세요:\n' + partHeads + '\n' : '') +
+          '\n' + AI_FORMAT;
+        aiCtl = new AbortController();
+        $('omr-msg').textContent = pg + ' / ' + n + '쪽을 읽고 있습니다. (생각하는 중…)';
+        const { text, truncated } = await ai.sample(prompt, {
+          images, modelTier: 'complex', signal: aiCtl.signal,
+          onText: ({ text }) => {
+            if (token !== omrToken) return;
+            $('omr-msg').textContent = pg + ' / ' + n + '쪽을 옮겨 적는 중…';
+            const live = $('omr-live'); live.hidden = false; live.textContent = text.slice(-1200);
+            live.scrollTop = live.scrollHeight;
+          },
+        });
+        if (token !== omrToken) return;
+        texts.push(text);
+        if (pg === 1) partHeads = (text.match(/^\s*\[[^\]]+\].*$/gm) || []).map(x => x.trim()).join('\n');
+        if (truncated) toast(pg + '쪽 결과가 길어서 일부 잘렸습니다.', true);
+      }
+      const merged = mergePages(texts);
+      const { score, errors } = M.parseText(merged);
+      if (!score.tracks.length || !score.tracks.some(t => M.trackRange(t))) throw { code: 'no_notes' };
+      // AI는 테너(작은 8) 보표를 적힌 그대로 읽으므로 실제 음높이(한 옥타브 아래)로 옮김
+      let shifted = false;
+      score.tracks.forEach(t => {
+        if (t.clef === 'treble8vb') {
+          t.measures.forEach(m => m.events.forEach(e => e.pitches.forEach(pp => { pp.octave -= 1; })));
+          shifted = true;
+        }
+      });
+      const fixedText = shifted ? M.scoreToText(score) : merged;
+      editor.value = fixedText; store.set('onyou-score-text', fixedText);
+      $('omr-modal').hidden = true;
+      if (score.title === '제목 없음') score.title = file.name.replace(/\.pdf$/i, '');
+      state.fileName = file.name;
+      openPartsDialog(score, M.scoreToMusicXML(score), file.name + ' (AI 인식)', 1);
+      if (errors.length) toast('일부 음표 표기를 읽지 못했습니다 (' + errors.length + '곳). 직접 입력 · 편집 탭에서 고칠 수 있습니다.', true);
+    } catch (e) {
+      if (token !== omrToken) return;
+      const code = e && e.code;
+      if (code === 'cancelled') return;
+      const msg = {
+        not_granted: 'Claude 사용을 허용하지 않아서 인식할 수 없습니다.',
+        sampling_disabled: '이 계정에서는 Claude를 쓸 수 없습니다.',
+        rate_limited: '지금은 사용량 한도에 걸렸습니다. 잠시 후 다시 시도해 주세요.',
+        image_rejected: 'PDF 이미지를 보낼 수 없었습니다.',
+        refused: 'Claude가 이 악보를 처리하지 않았습니다.',
+        no_notes: '음표를 찾지 못했습니다. 더 선명한 악보로 시도해 주세요.',
+      }[code] || ('인식에 실패했습니다' + (e && e.message ? ': ' + e.message : '.'));
+      omrUI('인식하지 못했습니다', msg, true);
+      if (code !== 'not_granted' && code !== 'sampling_disabled') { $('omr-start').hidden = false; $('omr-start').textContent = '다시 시도'; }
     }
   }
 
