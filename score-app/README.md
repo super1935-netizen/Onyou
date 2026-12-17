@@ -10,14 +10,19 @@ NWC(NoteWorthy Composer)와 MusicXML로 저장할 수도 있습니다.
 | | 파일 | PDF 자동 인식 |
 |---|---|---|
 | Windows PC | `ScoreReader-Setup-….exe` (설치 파일) | PC 안에서 바로 (인터넷 필요 없음) |
-| Android 휴대폰 | `ScoreReader.apk` | 같은 와이파이의 PC 악보 리더기에 연결해서 |
+| Android 휴대폰 | `ScoreReader.apk` | 인터넷 인식 서버(Hugging Face, 무료)가 읽음 · PC에 연결해서도 가능 |
 
 - Windows: 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**. 방화벽 창은 **허용** (휴대폰 연결용).
 - 휴대폰: PC 프로그램의 **📱 휴대폰 연결** 버튼에 나오는 주소를 앱의 **⚙ PC 연결**에 적습니다.
   앱을 설치하지 않고 QR을 찍어 휴대폰 브라우저로 열어도 됩니다.
 - iPhone 앱은 없습니다 (iPhone은 QR로 브라우저에서 사용).
 
-폴더 구성: `score-app/` 화면 · `server/` 인식 서버 · `desktop/` Windows 프로그램(Electron) · `mobile/` Android 앱(Capacitor)
+### 인터넷 인식 서버 (휴대폰용, 무료)
+GitHub 저장소 비밀값 `HF_TOKEN`(Hugging Face 쓰기 토큰)이 있으면, 빌드할 때 `cloud/deploy_space.py`가
+Hugging Face Space(무료 Docker)에 인식 서버를 올리고, 그 주소를 휴대폰 앱에 넣습니다.
+무료 Space는 48시간 동안 안 쓰면 잠들고, 앱이 다시 깨웁니다(1~3분).
+
+폴더 구성: `score-app/` 화면 · `server/` 인식 서버 · `desktop/` Windows 프로그램(Electron) · `mobile/` Android 앱(Capacitor) · `cloud/` 인터넷 인식 서버 배포
 
 ## 실행 (자동 인식 포함) — Docker
 

@@ -389,12 +389,47 @@ C3/4 F3 E3 F3 | C3/1 |
   const isApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
   const isLocalHost = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const DEFAULT_PORT = 17800;
+  // 인터넷 인식 서버(클라우드): 휴대폰 앱이 PC 없이도 PDF를 읽을 수 있게 함
+  const CLOUD = (() => {
+    const c = window.SCORE_READER_CLOUD || {};
+    const u = String(c.url || '').trim();
+    return u ? { url: u.replace(/\/?$/, '/'), page: String(c.page || '') } : null;
+  })();
   function apiBase() {
     const b = store.get('onyou-api-base');
     if (b) return b;
     return isApp || location.protocol === 'file:' ? null : '';
   }
-  function api(path) { const b = apiBase(); return (b == null ? '' : b) + path; }
+  // 실제로 쓰는 인식 서버 주소 (checkServer가 정함). null이면 아직 없음
+  state.activeBase = null;
+  state.omrSource = '';   // 'here' | 'pc' | 'cloud'
+  function api(path) {
+    const b = state.activeBase != null ? state.activeBase : apiBase();
+    return (b == null ? '' : b) + path;
+  }
+  async function healthOf(base, ms) {
+    try {
+      const r = await fetchTimeout(base + 'api/health', { cache: 'no-store' }, ms);
+      if (!r.ok) return false;
+      const j = await r.json();
+      return !!j.audiveris;
+    } catch (e) { return false; }
+  }
+  /** 잠든 클라우드 서버를 깨움 (무료 서버는 오래 안 쓰면 잠듦). 최대 약 4분 기다림 */
+  async function wakeCloud(token) {
+    if (!CLOUD) return false;
+    const t0 = Date.now();
+    readingShow('인식 서버를 깨우는 중 (오래 안 쓰면 1~3분 걸립니다)');
+    while (Date.now() - t0 < 240000) {
+      if (token != null && token !== omrToken) return false;
+      if (await healthOf(CLOUD.url, 12000)) {
+        state.activeBase = CLOUD.url; state.omrSource = 'cloud'; state.omr = true;
+        return true;
+      }
+      await new Promise(r => setTimeout(r, 5000));
+    }
+    return false;
+  }
   function normalizeBase(v) {
     v = String(v || '').trim();
     if (!v) return '';
@@ -410,26 +445,30 @@ C3/4 F3 E3 F3 | C3/1 |
     const t = setTimeout(() => ctl.abort(), ms || 5000);
     try { return await fetch(url, { ...(opts || {}), signal: ctl.signal }); } finally { clearTimeout(t); }
   }
+  let cloudWaking = false;
   async function checkServer() {
     const line = $('omr-status-line');
-    state.omr = false;
-    if (apiBase() != null) {
-      try {
-        const r = await fetchTimeout(api('api/health'), { cache: 'no-store' }, 5000);
-        const j = await r.json();
-        state.omr = !!j.audiveris;
-      } catch (e) { state.omr = false; }
-    }
-    const ai = state.omr ? null : await getAI();
+    // 확인이 끝난 뒤 한 번에 바꿈 (확인 도중에 인식이 시작돼도 주소가 비지 않도록)
     const remote = !!store.get('onyou-api-base');
+    const base = apiBase();
+    let found = null;
+    if (base != null && await healthOf(base, 5000)) found = [base, remote ? 'pc' : 'here'];
+    else if (CLOUD && await healthOf(CLOUD.url, 8000)) found = [CLOUD.url, 'cloud'];
+    state.omr = !!found;
+    state.activeBase = found ? found[0] : null;
+    state.omrSource = found ? found[1] : '';
+    const ai = state.omr || CLOUD ? null : await getAI();
     line.innerHTML = state.omr
-      ? '<span class="ok-dot">●</span> 자동 인식 사용 가능' + (remote ? ' (PC에 연결됨)' : '') + ' — 올리면 음표를 읽어 바로 연주합니다'
+      ? '<span class="ok-dot">●</span> 자동 인식 사용 가능' + ({ pc: ' (PC에 연결됨)', cloud: ' (인터넷 서버)' }[state.omrSource] || '') + ' — PDF를 올리면 읽어서 연주할 수 있게 바꿉니다'
+      : CLOUD
+        ? '<span class="ok-dot">●</span> 자동 인식 사용 가능 (인터넷 서버) — PDF를 올리면 읽어서 연주할 수 있게 바꿉니다'
       : ai
         ? '<span class="ok-dot">●</span> AI 인식 사용 가능 — Claude가 PDF 악보를 읽어 연주할 수 있게 바꿉니다'
         : isApp || remote
           ? '<span class="warn-dot">●</span> PC의 악보 리더기에 연결되지 않았습니다. “⚙ PC 연결”을 눌러 주세요 (MusicXML은 바로 연주 가능)'
           : '<span class="warn-dot">●</span> 인식 서버에 연결되지 않았습니다. PDF는 보기만 됩니다 (MusicXML은 바로 연주 가능)';
     $('btn-connect').hidden = !(isApp || remote || (!state.omr && !ai));
+    if (CLOUD && !state.omr && !cloudWaking) { cloudWaking = true; wakeCloud().then(ok => { cloudWaking = false; if (!omrBusy) readingHide(); if (ok) checkServer(); }); }
     if (state.omr && isLocalHost && !isApp) showPhoneButton();
   }
   checkServer();
@@ -532,7 +571,14 @@ C3/4 F3 E3 F3 | C3/1 |
       $('ask-title').textContent = '이 악보를 읽을까요?';
       $('ask-msg').textContent = '음표를 읽어서 바로 연주하고 파트별로 들을 수 있게 바꿉니다.' +
         (pages ? ' 예상 시간: 약 ' + estimateText(pages, [8, 20]) + '.' : '') +
-        (store.get('onyou-api-base') ? ' (연결된 PC가 읽습니다)' : '');
+        ({ pc: ' (연결된 PC가 읽습니다)', cloud: ' (인터넷 서버가 읽습니다)' }[state.omrSource] || '');
+      $('ask-read').textContent = '🎵 악보 읽기';
+      $('ask-read').onclick = () => { $('ask-modal').hidden = true; recognizePDF(file); };
+    } else if (CLOUD) {
+      $('ask-title').textContent = '이 악보를 읽을까요?';
+      $('ask-msg').textContent = '인터넷의 인식 서버가 음표를 읽어서 바로 연주할 수 있게 바꿉니다.' +
+        (pages ? ' 예상 시간: 약 ' + estimateText(pages, [8, 20]) + '.' : '') +
+        ' 서버가 잠들어 있으면 깨우는 데 1~3분이 더 걸립니다.';
       $('ask-read').textContent = '🎵 악보 읽기';
       $('ask-read').onclick = () => { $('ask-modal').hidden = true; recognizePDF(file); };
     } else if (ai) {
@@ -579,8 +625,15 @@ C3/4 F3 E3 F3 | C3/1 |
   async function recognizePDF(file) {
     const token = ++omrToken;
     omrHidden = false;
-    omrUI('악보를 읽는 중…', 'PDF를 서버로 보내고 있습니다.');
     try {
+      if (!state.omr && CLOUD) {
+        omrUI('인식 서버를 깨우는 중…', '무료 서버라 오래 쓰지 않으면 잠듭니다. 1~3분 정도 기다려 주세요.');
+        const ok = await wakeCloud(token);
+        if (token !== omrToken) return;
+        if (!ok) throw Object.assign(new Error('인식 서버가 깨어나지 않았습니다. 잠시 후 다시 시도해 주세요.'), { cloudDown: true });
+        checkServer();
+      }
+      omrUI('악보를 읽는 중…', 'PDF를 서버로 보내고 있습니다.');
       const up = await fetch(api('api/omr'), { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file });
       const uj = await up.json().catch(() => ({}));
       if (!up.ok) throw new Error(uj.error || ('업로드 실패 (' + up.status + ')'));
@@ -610,7 +663,22 @@ C3/4 F3 E3 F3 | C3/1 |
     } catch (e) {
       if (token !== omrToken) return;
       console.error(e);
-      omrUI('인식하지 못했습니다', e.message + '  — PDF 원본 탭에서 원본을 보거나, 직접 입력 탭에서 보면서 입력할 수 있습니다.', true);
+      const offline = e instanceof TypeError || e.cloudDown;
+      omrUI('인식하지 못했습니다', (e instanceof TypeError ? '인식 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.' : e.message) +
+        '  — PDF 원본 탭에서 원본을 보거나, 직접 입력 탭에서 보면서 입력할 수 있습니다.', true);
+      if (offline && state.omrSource === 'cloud' || e.cloudDown) {
+        state.omr = false;
+        $('omr-start').hidden = false;
+        $('omr-start').textContent = '다시 시도';
+        $('omr-start').onclick = () => recognizePDF(file);
+        if (CLOUD && CLOUD.page) {
+          const msg = $('omr-msg');
+          const a = document.createElement('a');
+          a.href = CLOUD.page; a.target = '_blank'; a.rel = 'noopener';
+          a.textContent = ' 서버 페이지 열기(깨우기)';
+          msg.appendChild(a);
+        }
+      }
     }
   }
 

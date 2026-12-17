@@ -21,7 +21,7 @@ RUN mkdir -p /opt/tessdata \
 FROM eclipse-temurin:25-jre
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs fontconfig libfreetype6 libgtk-3-0t64 \
  && rm -rf /var/lib/apt/lists/* \
- && useradd -m -u 10001 app
+ && (userdel -r ubuntu 2>/dev/null || true) && useradd -m -u 1000 app
 COPY --from=audiveris /opt/audiveris /opt/audiveris
 COPY --from=audiveris /opt/tessdata /opt/tessdata
 COPY score-app /app/score-app
