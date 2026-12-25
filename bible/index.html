@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>성경공부 노트</title>
-<meta name="claude:search" content="성경공부 노트. 성경 66권을 책장에서 골라 장마다 메모를 쓰면 믿음, 기도, 은혜 같은 주제별로 자동 정리해 주는 개인 노트 앱이다. 권별 보기, 주제별 보기, 검색, 백업이 있다. 와인색 책장 모양 화면. Bible study notebook, journal by chapter and topic.">
+<meta name="claude:search" content="성경공부 노트. 성경 66권을 책장에서 골라 장마다 소주제, 핵심구절, 배경, 짝이 되는 말씀, 묵상을 쓰면 믿음, 기도, 은혜 같은 주제별로 자동 정리해 주는 개인 노트 앱이다. 책별 길잡이, 권별 보기, 주제별 보기, 검색, 백업이 있다. 와인색 책장 모양 화면. Bible study notebook, journal by chapter and topic.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#5a1429">
 <link rel="manifest" href="manifest.webmanifest">
@@ -82,8 +82,19 @@ body.detail aside{display:none}body:not(.detail) main{display:none}
 .chs button{height:46px;border-radius:6px;background:var(--soft);font-weight:500}
 .chs .has{background:var(--wine);color:#fff}
 .state{color:var(--mute);font-size:14px;min-height:22px;margin:6px 0 16px;display:flex;justify-content:space-between;gap:10px}
-#memo{display:block;width:100%;min-height:46vh;resize:none;border:1px solid var(--line);border-top:6px solid var(--wine);border-radius:4px;padding:8px 16px 36px;font:17px/34px var(--serif);color:var(--ink);background:repeating-linear-gradient(transparent 0 33px,var(--line) 33px 34px) 0 8px/100% 100% local,var(--bg);overflow:hidden}
-#memo:focus{outline:3px solid var(--ribbon);outline-offset:0}
+.memo{display:block;width:100%;resize:none;border:1px solid var(--line);border-radius:4px;padding:8px 14px 2px;font:17px/34px var(--serif);color:var(--ink);background:repeating-linear-gradient(transparent 0 33px,var(--line) 33px 34px) 0 8px/100% 100% local,var(--bg);overflow:hidden}
+.memo::placeholder{color:var(--mute);opacity:.85}
+.memo:focus{outline:3px solid var(--ribbon);outline-offset:0}
+.fld{margin-bottom:18px}.fld label{display:block;font:700 18px/1.4 var(--serif);color:var(--wineink);margin-bottom:6px}
+.guide{background:var(--soft);border-radius:6px;padding:0 16px;margin-bottom:22px}
+.guide summary{min-height:48px;line-height:48px;font-weight:600;cursor:pointer}
+.guide dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;margin:0 0 10px}.guide dt{color:var(--mute);font-size:15px}.guide dd{margin:0}
+.guide small{display:block;color:var(--mute);font-size:13px;padding-bottom:14px}
+.ref{color:var(--wineink);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:32px;margin-right:6px}
+.sug{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.sug small{display:block;color:var(--mute);font-size:14px}
+.hint{font-size:15px;color:var(--mute);margin:10px 0}
+.note h4{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--mute)}
+.state{position:sticky;bottom:0;background:var(--bg);padding:6px 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 20px}
 .chip{display:inline-flex;border-radius:22px;background:var(--soft);overflow:hidden}
 .chip button{min-height:44px;padding:0 6px 0 16px;font-weight:500}
@@ -175,6 +186,105 @@ const TOPICS = [
 ];
 const UNSORTED = 'unsorted';
 
+/* ───────── 장마다 쓰는 칸: id, 이름, 안내. text 는 처음부터 있던 자유 메모 ───────── */
+const FIELDS = [
+ ['sub','소주제','예: 1-15절 니고데모와 거듭남'],
+ ['key','핵심구절','마음에 남은 구절을 옮겨 적어 보세요.'],
+ ['bg','말씀 배경','누가, 누구에게, 언제, 어떤 상황에서 한 말씀인가요?'],
+ ['text','본문 메모','배운 내용을 자유롭게 적어 보세요.'],
+ ['word','낱말 풀이','어렵거나 되풀이되는 낱말의 뜻을 적어 보세요.'],
+ ['pair','짝이 되는 말씀','예: 민 21:9, 롬 5:8'],
+ ['christ','예수님과의 연결','이 말씀은 예수님을 어떻게 보여 주나요?'],
+ ['ask','궁금한 점','더 알아보거나 물어보고 싶은 것을 적어 보세요.'],
+ ['med','묵상내용','하나님은 어떤 분이신가요? 나에게 하시는 말씀은 무엇인가요?'],
+ ['act','적용과 실천','이번 주에 실천할 한 가지를 적어 보세요.'],
+ ['pray','기도','말씀을 붙들고 드리는 기도를 적어 보세요.'],
+];
+
+/* ───────── 책 길잡이: 책 | 저자 | 배경 | 중심 내용 | 눈여겨볼 곳 | 생각할 질문 ───────── */
+const GUIDE = Object.fromEntries(`
+gen|모세(전통)|세상의 시작부터 이스라엘 조상들이 애굽으로 내려가기까지|창조, 타락, 그리고 아브라함에게 주신 약속|창 1:1, 창 3:15, 창 12:1-3, 창 50:20|사람이 실패할 때 하나님은 무엇을 하시나요?
+exo|모세(전통)|애굽에서 종살이하던 이스라엘이 나와 시내산에 이르는 때|어린양의 피로 건지시고 언약을 맺으심|출 12:13, 출 14:13-14, 출 20장, 출 40:34|하나님은 왜 백성을 건지셨나요?
+lev|모세(전통)|시내산에서 성막을 세운 뒤 받은 예배와 생활의 규례|거룩하신 하나님께 나아가는 길|레 16장, 레 17:11, 레 19:2|제사는 예수님의 십자가를 어떻게 미리 보여 주나요?
+num|모세(전통)|시내산을 떠나 가나안 앞에 이르기까지 광야 40년|불평과 불신에도 끝까지 이끄시는 하나님|민 6:24-26, 민 14장, 민 21:8-9|백성은 왜 약속의 땅에 바로 들어가지 못했나요?
+deu|모세(전통)|가나안에 들어가기 직전 모압 땅에서 새 세대에게 한 설교|하나님을 사랑하고 말씀을 기억하라|신 6:4-5, 신 8:2-3, 신 30:19|잊지 말라는 말씀이 왜 되풀이될까요?
+jos|여호수아(전통)|모세가 죽은 뒤 가나안에 들어가 땅을 나누는 때|약속을 이루시는 하나님과 믿음의 순종|수 1:8-9, 수 6장, 수 24:15|두려운 일 앞에서 무엇을 붙들어야 하나요?
+jdg|알 수 없음(전통은 사무엘)|왕이 없던 때, 가나안 백성과 섞여 살던 이스라엘|죄, 고통, 부르짖음, 구원의 되풀이|삿 2:16-19, 삿 6장, 삿 21:25|같은 잘못이 되풀이되는 까닭은 무엇인가요?
+rut|알 수 없음|사사 시대, 흉년과 죽음을 겪은 한 가정의 이야기|신실한 사랑과 기업 무를 자|룻 1:16, 룻 2:12, 룻 4:13-17|보아스는 예수님을 어떻게 떠올리게 하나요?
+1sa|알 수 없음(전통은 사무엘 등)|사사 시대가 끝나고 왕정이 시작되는 때|사무엘, 사울, 다윗을 통해 본 마음의 중심|삼상 15:22, 삼상 16:7, 삼상 17장|사울과 다윗은 무엇이 달랐나요?
+2sa|알 수 없음|다윗이 왕이 되어 다스린 40년|다윗에게 주신 영원한 왕의 약속|삼하 7:12-16, 삼하 11장, 삼하 12:13|죄를 지적받은 다윗은 어떻게 했나요?
+1ki|알 수 없음(전통은 예레미야)|솔로몬의 영광에서 남북 분열, 엘리야까지|나뉜 마음이 나라를 무너뜨림|왕상 3:9, 왕상 8장, 왕상 18:21|솔로몬의 마음은 어디서부터 나뉘었나요?
+2ki|알 수 없음(전통은 예레미야)|엘리사 때부터 북이스라엘과 유다가 망하기까지|말씀을 거절한 나라의 끝|왕하 5장, 왕하 17:13-14, 왕하 22장, 왕하 25장|하나님은 심판 전에 어떻게 경고하셨나요?
+1ch|에스라(전통)|포로에서 돌아온 백성에게 다시 들려준 다윗의 역사|예배하는 백성의 뿌리|대상 16장, 대상 17장, 대상 29:11-14|족보가 돌아온 백성에게 어떤 힘이 되었을까요?
+2ch|에스라(전통)|솔로몬 성전에서 포로, 고레스의 조서까지|하나님을 찾는 왕과 버리는 왕|대하 7:14, 대하 20장, 대하 36:22-23|하나님을 찾은 왕에게 어떤 일이 있었나요?
+ezr|에스라(전통)|바벨론 포로에서 돌아와 성전을 다시 짓는 때|성전과 말씀의 회복|스 1:1-3, 스 6장, 스 7:10|에스라는 말씀을 어떤 순서로 대했나요?
+neh|느헤미야, 에스라(전통)|바사의 술 관원이던 느헤미야가 예루살렘 성벽을 다시 쌓음|기도하며 일하고 말씀으로 새로워짐|느 1장, 느 4장, 느 8:8-10|반대를 만났을 때 느헤미야는 무엇을 했나요?
+est|알 수 없음|바사 아하수에로 왕 때 멸절 위기에 놓인 유다인|보이지 않게 지키시는 하나님|에 4:14-16, 에 6장, 에 9장|하나님 이름이 없는 이 책에서 하나님을 어디서 보나요?
+job|알 수 없음|의인 욥이 까닭 모를 고난을 겪고 친구들과 나눈 대화|고난 속에서 하나님을 신뢰함|욥 1:21, 욥 19:25, 욥 38장, 욥 42:5|하나님은 욥에게 무엇으로 대답하셨나요?
+psa|다윗, 아삽, 고라 자손 등|여러 시대에 걸쳐 모은 이스라엘의 노래와 기도|탄식에서 찬양까지 모든 마음을 하나님께|시 1편, 시 22편, 시 23편, 시 51편, 시 119:105|오늘 내 마음과 가장 닮은 구절은 무엇인가요?
+pro|솔로몬 등|왕의 교훈과 지혜자의 말을 모은 책|여호와를 경외함이 지혜의 시작|잠 1:7, 잠 3:5-6, 잠 4:23, 잠 31장|오늘 실천할 지혜 한 가지는 무엇인가요?
+ecc|솔로몬(전통)|모든 것을 누려 본 전도자가 돌아본 인생|해 아래 헛됨과 하나님 경외|전 1:2, 전 3장, 전 12:1, 전 12:13|내가 붙들고 있는 헛된 것은 무엇인가요?
+sng|솔로몬(전통)|사랑하는 두 사람이 주고받는 노래|순전하고 강한 사랑|아 2장, 아 8:6-7|이 사랑은 하나님의 사랑을 어떻게 비추나요?
+isa|이사야|앗수르가 위협하던 남유다, 웃시야부터 히스기야 때|심판과 위로, 고난받는 종|사 6장, 사 9:6, 사 40:31, 사 53장|53장의 종은 누구를 위해 고난을 받나요?
+jer|예레미야|유다가 바벨론에 망하기 전후|눈물의 경고와 새 언약|렘 1장, 렘 17:9, 렘 29:11, 렘 31:31-34|새 언약은 옛 언약과 무엇이 다른가요?
+lam|예레미야(전통)|무너진 예루살렘을 보며 부른 슬픈 노래|슬픔 속에서도 아침마다 새로운 긍휼|애 1장, 애 3:22-23, 애 5:21|깊은 슬픔을 하나님께 어떻게 아뢰나요?
+ezk|에스겔|바벨론에 포로로 잡혀간 백성 가운데|떠난 영광과 새 마음, 새 영|겔 1장, 겔 36:26, 겔 37장, 겔 47장|마른 뼈는 어떻게 살아났나요?
+dan|다니엘|바벨론과 바사 궁정에서 산 포로 다니엘|세상 나라 위에 계신 하나님의 나라|단 3:17-18, 단 6장, 단 7:13-14|믿음을 지키려고 무엇을 정해 두었나요?
+hos|호세아|망하기 전 북이스라엘|배신한 백성을 놓지 않는 사랑|호 3:1, 호 6:6, 호 11:1, 호 14장|호세아의 결혼은 무엇을 보여 주나요?
+jol|요엘|메뚜기 재앙을 겪은 유다|여호와의 날과 성령의 약속|욜 2:12-13, 욜 2:28-32|마음을 찢는 회개란 무엇인가요?
+amo|아모스|번영하지만 불의하던 북이스라엘|정의를 물같이|암 5:24, 암 7장, 암 9:11|예배와 삶이 어긋난 곳은 없나요?
+oba|오바댜|예루살렘의 재난을 기뻐한 에돔|교만한 자의 심판|옵 1:3, 옵 1:15, 옵 1:21|남의 어려움을 볼 때 내 마음은 어떤가요?
+jon|요나(전통)|이스라엘의 원수 앗수르의 큰 성 니느웨|이방인까지 아끼시는 긍휼|욘 1:17, 욘 2장, 욘 4:10-11|요나는 왜 화를 냈나요?
+mic|미가|이사야와 같은 시대의 유다와 이스라엘|정의, 인자, 겸손한 동행|미 5:2, 미 6:8, 미 7:18-19|하나님이 정말 원하시는 것은 무엇인가요?
+nam|나훔|요나 뒤 다시 악해진 니느웨|악을 심판하시고 피난처가 되심|나 1:3, 나 1:7|하나님의 공의는 누구에게 위로가 되나요?
+hab|하박국|바벨론이 일어나던 유다 말기|질문에서 믿음의 노래로|합 1:2, 합 2:4, 합 3:17-18|하박국의 마음은 어떻게 바뀌었나요?
+zep|스바냐|요시야 왕 때의 유다|여호와의 날과 남은 자의 기쁨|습 1:14, 습 3:17|하나님이 나를 기뻐하신다는 말씀이 어떻게 들리나요?
+hag|학개|포로에서 돌아왔으나 성전 공사가 멈춘 때|먼저 할 일을 먼저|학 1:5-8, 학 2:4-9|내 삶의 순서는 어떤가요?
+zec|스가랴|학개와 같은 때, 성전을 다시 짓는 백성|오실 왕과 하나님의 영|슥 4:6, 슥 9:9, 슥 12:10|이 책에서 예수님을 떠올리게 하는 곳은 어디인가요?
+mal|말라기|성전은 섰지만 마음이 식은 때|식은 예배와 오실 주의 사자|말 1:6-8, 말 3:1, 말 4:2|내 예배가 식었다는 표시는 무엇인가요?
+mat|마태|유대인 독자에게 전한 복음|약속된 왕, 그리스도 예수|마 5-7장, 마 16:16, 마 28:18-20|구약의 약속이 이루어진 곳을 찾아보세요.
+mrk|마가|전통적으로 로마의 성도들에게 전한 복음으로 봄|섬기고 목숨을 주러 오신 분|막 1:15, 막 8:34, 막 10:45|예수님은 말씀과 함께 어떤 일을 하셨나요?
+luk|누가|데오빌로에게 차례대로 써 보낸 글|잃어버린 자를 찾아 구원하심|눅 2:10-11, 눅 15장, 눅 19:10|예수님은 어떤 사람들에게 다가가셨나요?
+jhn|요한|믿어 생명을 얻게 하려고 기록함|하나님의 아들 예수를 믿음으로 얻는 생명|요 1:14, 요 3:16, 요 14:6, 요 20:31|예수님은 자신을 무엇이라 하셨나요?
+act|누가|예수님의 승천부터 바울이 로마에 이르기까지|성령으로 땅끝까지 퍼진 복음|행 1:8, 행 2장, 행 9장, 행 16:31|교회는 어려움 속에서 어떻게 자랐나요?
+rom|바울|가 보지 못한 로마 교회에 고린도에서 보낸 편지로 봄|믿음으로 의롭다 하심을 얻음|롬 1:16-17, 롬 3:23-24, 롬 5:8, 롬 8장, 롬 12:1-2|나는 무엇으로 의롭다 하심을 받나요?
+1co|바울|분쟁과 여러 문제가 있던 고린도 교회|십자가의 지혜와 사랑|고전 1:18, 고전 13장, 고전 15:3-4|교회의 문제를 십자가로 어떻게 풀어 가나요?
+2co|바울|사도직을 의심받던 바울이 고린도에 보낸 편지|약함 속에 온전해지는 능력|고후 4:7, 고후 5:17, 고후 12:9|나의 약함은 어떻게 쓰일 수 있나요?
+gal|바울|율법을 더해야 한다는 가르침에 흔들린 교회들|오직 믿음, 그리고 성령의 열매|갈 2:16, 갈 2:20, 갈 5:22-23|복음에 무엇을 더하려 하지는 않나요?
+eph|바울|옥에서 에베소 쪽 성도들에게 보낸 편지|그리스도 안에서 하나 된 교회|엡 2:8-9, 엡 4:1-3, 엡 6:10-18|그리스도 안에서 나는 누구인가요?
+php|바울|옥에 갇혀 빌립보 교회에 보낸 감사의 편지|어떤 형편에서도 누리는 기쁨|빌 1:21, 빌 2:5-8, 빌 4:4-7, 빌 4:13|바울은 어떻게 옥에서 기뻐했나요?
+col|바울|그릇된 가르침이 들어온 골로새 교회|만물보다 뛰어나신 그리스도|골 1:15-20, 골 2:6-7, 골 3:1-3|그리스도면 충분하다고 믿나요?
+1th|바울|핍박 속에 막 세워진 데살로니가 교회|주의 오심을 기다리는 삶|살전 1:3, 살전 4:13-18, 살전 5:16-18|다시 오실 주님을 어떻게 기다리나요?
+2th|바울|주의 날이 이미 왔다는 말에 흔들린 교회|굳게 서서 성실히 일함|살후 2:1-3, 살후 2:15, 살후 3:10|기다림과 성실함은 어떻게 함께 가나요?
+1ti|바울|에베소에서 교회를 돌보던 젊은 디모데|바른 교훈과 경건의 훈련|딤전 1:15, 딤전 2:5, 딤전 4:7-8, 딤전 6:10|경건을 위해 무엇을 훈련하나요?
+2ti|바울|죽음을 앞둔 바울이 디모데에게 남긴 말|말씀을 붙들고 끝까지 달려감|딤후 2:2, 딤후 3:16-17, 딤후 4:7|나는 무엇을 다음 사람에게 전할까요?
+tit|바울|그레데 교회를 돌보던 디도|은혜가 가르치는 선한 삶|딛 2:11-14, 딛 3:5|선한 일은 구원의 원인인가요, 열매인가요?
+phm|바울|도망친 종 오네시모를 주인 빌레몬에게 돌려보냄|복음이 바꾼 관계와 용서|몬 1:10-11, 몬 1:16-18|바울의 말은 예수님의 사랑과 어떻게 닮았나요?
+heb|알 수 없음|핍박으로 옛 제도로 돌아가려던 성도들|더 나은 대제사장 예수|히 1:1-3, 히 4:14-16, 히 9:12, 히 11장, 히 12:2|예수님은 옛 제사보다 무엇이 더 나은가요?
+jas|야고보|흩어져 어려움을 겪는 성도들|행함으로 드러나는 믿음|약 1:2-5, 약 2:17, 약 3장, 약 5:16|내 믿음은 어떤 행동으로 보이나요?
+1pe|베드로|소아시아에 흩어져 고난받는 성도들|산 소망과 거룩한 나그네|벧전 1:3-7, 벧전 2:9, 벧전 2:24, 벧전 5:7|고난 속에서 무엇을 소망하나요?
+2pe|베드로|거짓 선생들이 일어난 교회|바른 지식 안에서 자라감|벧후 1:5-7, 벧후 1:20-21, 벧후 3:8-9|더하라고 하신 것 가운데 무엇이 필요한가요?
+1jn|요한|예수님이 육체로 오심을 부인하는 가르침에 맞섬|빛, 사랑, 그리고 영생의 확신|요일 1:9, 요일 4:9-10, 요일 5:11-13|내게 영생이 있음을 어떻게 아나요?
+2jn|요한|한 교회 또는 가정에 보낸 짧은 편지|진리 안에서 하는 사랑|요이 1:6, 요이 1:9|진리와 사랑은 왜 함께 가야 하나요?
+3jn|요한|나그네 된 전도자를 대접한 가이오|진리를 위해 함께 수고함|요삼 1:2, 요삼 1:8, 요삼 1:11|복음을 위해 누구를 도울 수 있나요?
+jud|유다|몰래 들어온 거짓 선생들에 대한 경고|단번에 받은 믿음을 지킴|유 1:3, 유 1:20-21, 유 1:24-25|믿음의 도를 어떻게 지킬 수 있나요?
+rev|요한|밧모 섬에서 핍박받는 일곱 교회에 보낸 환상|어린양의 승리와 새 하늘 새 땅|계 1:8, 계 2-3장, 계 5장, 계 21:1-4|마지막 모습은 지금의 나에게 어떤 힘이 되나요?
+`.trim().split('\n').map(x=>{const[id,who,bg,main,see,ask]=x.split('|');return[id,{who,bg,main,see,ask}]}));
+
+/* ───────── 널리 알려진 짝 말씀 (인용되거나 서로 이어지는 구절) ───────── */
+const PAIRS = `창 1:1=요 1:1=태초|창 3:15=롬 16:20=사탄의 머리를 상하게 하심|창 15:6=롬 4:3=믿음을 의로 여기심|창 15:6=약 2:23=아브라함의 믿음|창 22:8=요 1:29=하나님이 준비하신 어린양|창 28:12=요 1:51=하늘과 땅을 잇는 사닥다리|출 12:13=고전 5:7=유월절 어린양|출 16:15=요 6:32=하늘에서 내린 떡|출 17:6=고전 10:4=반석에서 나온 물|출 40:34=요 1:14=우리 가운데 거하시는 영광|레 16:15=히 9:12=대속죄일의 피|레 17:11=히 9:22=피와 죄 사함|레 19:2=벧전 1:16=거룩하라|레 19:18=마 22:39=이웃 사랑|민 21:9=요 3:14=들린 놋뱀|신 6:5=마 22:37=가장 큰 계명|신 8:3=마 4:4=떡으로만 살지 않음|신 18:15=행 3:22=모세와 같은 선지자|신 21:23=갈 3:13=나무에 달린 자|수 2:1=히 11:31=라합의 믿음|룻 4:17=마 1:5=예수님의 족보|삼상 21:6=마 12:3=다윗과 진설병|삼하 7:14=히 1:5=영원한 왕의 약속|왕상 10:1=마 12:42=솔로몬보다 더 큰 이|왕상 17:9=눅 4:26=사렙다 과부|왕하 5:14=눅 4:27=나아만|욥 5:13=고전 3:19=지혜로운 자의 꾀|시 2:7=행 13:33=너는 내 아들이라|시 8:4=히 2:6=사람이 무엇이기에|시 16:10=행 2:27=썩지 않으실 거룩한 자|시 22:1=마 27:46=십자가의 부르짖음|시 22:18=요 19:24=옷을 제비 뽑음|시 23:1=요 10:11=선한 목자|시 32:1=롬 4:7=죄를 가리심을 받은 복|시 40:6=히 10:5=제사보다 순종|시 68:18=엡 4:8=올라가며 선물을 주심|시 69:9=요 2:17=주의 집을 향한 열심|시 90:4=벧후 3:8=천 년이 하루 같음|시 95:7=히 3:7=오늘 그 음성을 듣거든|시 110:1=마 22:44=내 우편에 앉으라|시 118:22=마 21:42=버린 돌이 머릿돌로|잠 3:11=히 12:5=사랑하는 자의 징계|잠 3:34=약 4:6=겸손한 자에게 은혜|사 6:3=계 4:8=거룩 거룩 거룩|사 6:9=마 13:14=들어도 깨닫지 못함|사 7:14=마 1:23=임마누엘|사 40:3=마 3:3=광야에서 외치는 소리|사 40:6=벧전 1:24=풀은 마르나 말씀은 영원함|사 53:5=벧전 2:24=채찍에 맞으심으로 나음|사 53:7=행 8:32=도살장으로 가는 양|사 61:1=눅 4:18=가난한 자에게 복음을|사 65:17=계 21:1=새 하늘과 새 땅|렘 31:31=히 8:8=새 언약|겔 47:12=계 22:2=강가의 생명나무|단 7:13=마 24:30=구름 타고 오시는 인자|호 6:6=마 9:13=제사보다 긍휼|호 11:1=마 2:15=애굽에서 부른 아들|욜 2:28=행 2:17=성령을 부어 주심|암 9:11=행 15:16=다윗의 무너진 장막|욘 1:17=마 12:40=요나의 표적|미 5:2=마 2:6=베들레헴|합 2:4=롬 1:17=의인은 믿음으로 산다|학 2:6=히 12:26=하늘과 땅을 흔드심|슥 9:9=마 21:5=나귀 타신 왕|슥 12:10=요 19:37=찌른 자를 바라봄|슥 13:7=마 26:31=목자를 치심|말 3:1=마 11:10=앞서 보낸 사자|말 4:5=마 11:14=오리라 한 엘리야`.split('|').map(x=>x.split('='));
+
+const body = n => FIELDS.map(([k,l])=>({l,t:(k==='text'?n.text:n.f?.[k])||''})).filter(x=>x.t.trim());
+const plain = n => body(n).map(x=>x.t).join('\n\n');
+const title1 = n => (n.f?.sub||'').trim().split('\n')[0];
+// 글 속의 '민 21:9' 같은 성경 구절 찾기
+function findRefs(t){
+  const out=[]; for(const m of (t||'').matchAll(/([가-힣]+) ?(\d{1,3})(?: ?[:장편] ?(\d+)?| ?(?=[,;\n)-]|$))/g)){ const b=BOOKS.find(b=>b.ab===m[1]||b.name===m[1]); if(b&&+m[2]>=1&&+m[2]<=b.n) out.push({id:b.id+'-'+ +m[2],s:b.ab+' '+m[2]+(m[3]?':'+m[3]:'')}) }
+  return out.filter((x,i)=>out.findIndex(y=>y.s===x.s)===i);
+}
+const linkRefs = t => t.split(', ').map(x=>{const f=findRefs(x.replace(/^(\S+ \d+)-\d+장$/,'$1장'))[0];return f?`<button class="ref" data-go="${f.id}">${esc(x)}</button>`:esc(x)}).join(' ');
+const guideBox = (b,open) => { const g=GUIDE[b.id]; return `<details class="guide"${open?' open':''}><summary>${b.name} 길잡이</summary><dl><dt>저자</dt><dd>${g.who}</dd><dt>배경</dt><dd>${g.bg}</dd><dt>중심 내용</dt><dd>${g.main}</dd><dt>눈여겨볼 곳</dt><dd>${linkRefs(g.see)}</dd><dt>생각할 질문</dt><dd>${g.ask}</dd></dl><small>저자와 배경은 전통적인 견해를 간추린 것이라 다르게 보는 의견도 있어요.</small></details>` };
+
 /* ───────── 상태 ───────── */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -254,32 +364,32 @@ function blocks(text){
   });
 }
 const cache=new Map();
-function analyse(text){               // → {hits: {주제id:[문단…]}, tags:{id:이름}}
-  if(cache.has(text)) return cache.get(text);
+function analyse(n){               // → {hits: {주제id:[문단…]}, tags:{id:이름}}
+  const B=body(n), text=JSON.stringify(B); if(cache.has(text)) return cache.get(text);
   const hits={}, tags={};
-  for(const b of blocks(text)){
-    const t=b.replace(/(마태|마가|누가|요한)복음/g,'○○○○');
-    for(const T of topics) if(T.re.test(t)) (hits[T.id]??=[]).push(b);
+  for(const {l,t:whole} of B) for(const b of blocks(whole)){
+    const P={l,t:b}, t=b.replace(/(마태|마가|누가|요한)복음/g,'○○○○');
+    for(const T of topics) if(T.re.test(t)) (hits[T.id]??=[]).push(P);
     for(const m of b.matchAll(TAG)){
       if(topics.some(T=>T.name===m[1]||T.name.split(/[과와] /).includes(m[1]))) continue;
-      const id=tagId(m[1]); tags[id]='#'+m[1]; const a=hits[id]??=[]; if(!a.includes(b)) a.push(b);
+      const id=tagId(m[1]); tags[id]='#'+m[1]; const a=hits[id]??=[]; if(!a.includes(P)) a.push(P);
     }
   }
   const r={hits,tags}; if(cache.size>4000) cache.clear(); cache.set(text,r); return r;
 }
 function topicsOf(n){                 // 자동 결과에 직접 넣고 뺀 것을 반영
-  const a=analyse(n.text), del=n.del||[], out={};
+  const a=analyse(n), del=n.del||[], out={};
   for(const id in a.hits) if(!del.includes(id)) out[id]=a.hits[id];
-  for(const id of n.add||[]) if(!out[id]&&(topics.some(t=>t.id===id))) out[id]=[n.text];
+  for(const id of n.add||[]) if(!out[id]&&(topics.some(t=>t.id===id))) out[id]=body(n);
   return out;
 }
-const notes = () => Object.entries(docs).filter(([k,d])=>k.startsWith('n-')&&d.text).map(([k,d])=>{const[,b,c]=k.split('-');return{b:BOOK[b],c:+c,...d}}).filter(n=>n.b).sort((x,y)=>x.b.i-y.b.i||x.c-y.c);
+const notes = () => Object.entries(docs).filter(([k,d])=>k.startsWith('n-')&&body(d).length).map(([k,d])=>{const[,b,c]=k.split('-');return{b:BOOK[b],c:+c,...d}}).filter(n=>n.b).sort((x,y)=>x.b.i-y.b.i||x.c-y.c);
 function index(){                     // 주제 id → [{note, parts}]
   buildTopics(); const map={}, names={};
   topics.forEach(t=>names[t.id]=t.name); names[UNSORTED]='주제 없음';
   for(const n of notes()){
-    const o=topicsOf(n); Object.assign(names,analyse(n.text).tags);
-    const ids=Object.keys(o); if(!ids.length) (map[UNSORTED]??=[]).push({n,parts:[n.text]});
+    const o=topicsOf(n); Object.assign(names,analyse(n).tags);
+    const ids=Object.keys(o); if(!ids.length) (map[UNSORTED]??=[]).push({n,parts:body(n)});
     ids.forEach(id=>(map[id]??=[]).push({n,parts:o[id]}));
   }
   return {map,names};
@@ -313,7 +423,7 @@ function render(){                    // 전체 다시 그리기 (이동할 때�
 }
 function refresh(){                   // 저장된 내용이 바뀌었을 때: 쓰고 있는 칸은 건드리지 않음
   drawList();
-  if(cur.k==='ch'){ const m=$('memo'); if(m&&!dirty){ const t=doc()?.text||''; if(m.value!==t){m.value=t;grow()} } drawChips() } else drawView();
+  if(cur.k==='ch'){ if(!dirty) fill(); drawChips() } else drawView();
 }
 function setTab(t){ tab=t; ls.set('bible-tab',t) }
 
@@ -334,14 +444,15 @@ function drawList(){
     const row=id=>{const n=(map[id]||[]).length;return `<button class="row${n?'':' zero'}${cur.id===id?' on':''}" data-go="topic-${esc(id)}"><span>${esc(names[id]||id)}<span>${n||''}</span></span>${n?`<em style="width:${n/max*100}%"></em>`:''}</button>`};
     const all=[...new Set([...topics.map(t=>t.id),...Object.keys(map)])].filter(x=>x!==UNSORTED);
     const has=all.filter(i=>map[i]).sort((a,b)=>map[b].length-map[a].length), no=all.filter(i=>!map[i]);
-    L.innerHTML=(has.length||map[UNSORTED]?'':'<p class="empty">성경별에서 장을 골라 메모를 쓰면, 내용에 맞는 주제가 여기에 자동으로 모여요.</p>')+
+    L.innerHTML=(has.length||map[UNSORTED]?'':'<p class="empty">성경별에서 장을 골라 노트를 쓰면, 내용에 맞는 주제가 여기에 자동으로 모여요.</p>')+
       has.map(row).join('')+(map[UNSORTED]?row(UNSORTED):'')+
       `<p><button class="btn" id="newTopic">새 주제 만들기</button></p>`+
       (no.length?`<p class="grp">아직 노트가 없는 주제</p>`+no.map(row).join(''):'');
   } else {
-    L.innerHTML=N.length?N.sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,100).map(n=>`<button class="row" data-go="${n.b.id}-${n.c}"><span>${ref(n.b,n.c)}<span>${day(n.at)}</span></span><small>${esc(n.text.slice(0,140))}</small></button>`).join(''):'<p class="empty">아직 쓴 노트가 없어요. 성경별에서 책과 장을 골라 첫 메모를 써 보세요.</p>';
+    L.innerHTML=N.length?N.sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,100).map(n=>`<button class="row" data-go="${n.b.id}-${n.c}"><span>${heading(n)}<span>${day(n.at)}</span></span><small>${esc(plain(n).slice(0,140))}</small></button>`).join(''):'<p class="empty">아직 쓴 노트가 없어요. 성경별에서 책과 장을 골라 첫 메모를 써 보세요.</p>';
   }
 }
+const heading = n => ref(n.b,n.c)+(title1(n)?' · '+esc(title1(n)):'');
 const day = t => {if(!t)return'';const d=new Date(t);return (d.getFullYear()!==new Date().getFullYear()?d.getFullYear()+'. ':'')+(d.getMonth()+1)+'. '+d.getDate()+'.'};
 
 function parseRef(q){
@@ -353,40 +464,40 @@ function drawSearch(){
   const refs=parseRef(query).map(({b,c})=>`<button class="row" data-go="${c?b.id+'-'+c:'book-'+b.id}"><span>${c?ref(b,c):b.name} 열기</span></button>`);
   const tp=Object.keys(names).filter(i=>map[i]&&names[i].toLowerCase().includes(q)).map(i=>`<button class="row" data-go="topic-${esc(i)}"><span>주제: ${esc(names[i])}<span>${map[i].length}</span></span></button>`);
   const src=reEsc(query);
-  const ns=notes().filter(n=>n.text.toLowerCase().includes(q)).slice(0,200).map(n=>{const i=n.text.toLowerCase().indexOf(q),s=Math.max(0,i-30);
-    const cut=n.text.slice(s,i+110), re=new RegExp(src,'gi');let o='',l=0;for(const m of cut.matchAll(re)){o+=esc(cut.slice(l,m.index))+'<mark>'+esc(m[0])+'</mark>';l=m.index+m[0].length}
-    return `<button class="row" data-go="${n.b.id}-${n.c}"><span>${ref(n.b,n.c)}</span><small>${s?'…':''}${o+esc(cut.slice(l))}</small></button>`});
+  const ns=notes().filter(n=>plain(n).toLowerCase().includes(q)).slice(0,200).map(n=>{const T=plain(n), i=T.toLowerCase().indexOf(q),s=Math.max(0,i-30);
+    const cut=T.slice(s,i+110), re=new RegExp(src,'gi');let o='',l=0;for(const m of cut.matchAll(re)){o+=esc(cut.slice(l,m.index))+'<mark>'+esc(m[0])+'</mark>';l=m.index+m[0].length}
+    return `<button class="row" data-go="${n.b.id}-${n.c}"><span>${heading(n)}</span><small>${s?'…':''}${o+esc(cut.slice(l))}</small></button>`});
   $('list').innerHTML=refs.concat(tp,ns).join('')||`<p class="empty">“${esc(query)}”이(가) 들어간 노트가 없어요.</p>`;
 }
 
 const back=(h,t)=>`<button class="btn back" data-go="${h}">← ${t}</button>`;
 function drawView(){
   const V=$('view'); if(!ready){V.innerHTML='';return}
-  if(cur.k==='home'){ V.innerHTML='<h2>어느 말씀을 공부하셨나요?</h2><p class="empty">책장에서 성경을 고르고 장을 누르면 메모장이 열려요. 쓰는 대로 저장되고, 내용에 맞는 주제에 자동으로 모여요.</p>'; return }
+  if(cur.k==='home'){ V.innerHTML='<h2>어느 말씀을 공부하셨나요?</h2><p class="empty">책장에서 성경을 고르고 장을 누르면 메모장이 열려요. 소주제, 핵심구절, 배경, 묵상을 칸마다 적으면 쓰는 대로 저장되고, 내용에 맞는 주제에 자동으로 모여요.</p>'; return }
   if(cur.k==='book'){
     const b=cur.b, N=notes().filter(n=>n.b.id===b.id), has=new Set(N.map(n=>n.c));
     V.innerHTML=`<div class="head">${back('','책장')}<h2>${b.name}</h2>${N.length?'<button class="btn" id="copy">전체 복사</button>':''}</div>
-     <div class="chs">${Array.from({length:b.n},(_,i)=>`<button class="${has.has(i+1)?'has':''}" data-go="${b.id}-${i+1}" aria-label="${ref(b,i+1)}${has.has(i+1)?', 노트 있음':''}">${i+1}</button>`).join('')}</div>`+
-     (N.map(n=>`<article class="note"><h3><button data-go="${b.id}-${n.c}">${ref(b,n.c)}</button></h3><p>${esc(n.text)}</p></article>`).join('')||`<p class="empty">장 번호를 누르면 메모를 쓸 수 있어요.</p>`);
+     <div class="chs">${Array.from({length:b.n},(_,i)=>`<button class="${has.has(i+1)?'has':''}" data-go="${b.id}-${i+1}" aria-label="${ref(b,i+1)}${has.has(i+1)?', 노트 있음':''}">${i+1}</button>`).join('')}</div>`+guideBox(b,!N.length)+
+     (N.map(n=>`<article class="note"><h3><button data-go="${b.id}-${n.c}">${heading(n)}</button></h3>${body(n).map(x=>`<h4>${x.l}</h4><p>${esc(x.t)}</p>`).join('')}</article>`).join('')||`<p class="empty">장 번호를 누르면 메모를 쓸 수 있어요.</p>`);
     return;
   }
   if(cur.k==='topic'){
     const {map,names}=index(), id=cur.id, T=topics.find(t=>t.id===id), A=map[id]||[];
     V.innerHTML=`<div class="head">${back('','주제')}<h2>${esc(names[id]||'없는 주제')}</h2>${A.length?'<button class="btn" id="copy">전체 복사</button>':''}${T?`<button class="btn" id="editTopic">주제 고치기</button>`:''}</div>`+
      (id===UNSORTED&&A.length?'<p class="empty">맞는 주제를 찾지 못한 노트예요. 장을 열어 주제를 직접 넣을 수 있어요.</p>':'')+
-     (A.map(({n,parts})=>{return `<article class="note"><h3><button data-go="${n.b.id}-${n.c}">${ref(n.b,n.c)}</button></h3>${parts.map(p=>`<p>${highlight(p,T?.src)}</p>`).join('')}</article>`}).join('')||'<p class="empty">아직 이 주제에 모인 노트가 없어요. 관련된 말이 들어간 메모를 쓰면 자동으로 들어와요.</p>');
+     (A.map(({n,parts})=>{return `<article class="note"><h3><button data-go="${n.b.id}-${n.c}">${heading(n)}</button></h3>${parts.map(p=>`<h4>${p.l}</h4><p>${highlight(p.t,T?.src)}</p>`).join('')}</article>`}).join('')||'<p class="empty">아직 이 주제에 모인 노트가 없어요. 관련된 말이 들어간 메모를 쓰면 자동으로 들어와요.</p>');
     return;
   }
   const {b,c}=cur; ls.set('bible-last',b.id+'-'+c);
   V.innerHTML=`<div class="head">${back('book-'+b.id,b.name)}<h2>${ref(b,c)}</h2>
     <button class="btn" id="prev"${b.i||c>1?'':' disabled'}>이전</button><button class="btn" id="next"${b.id==='rev'&&c===b.n?' disabled':''}>다음</button></div>
-    <textarea id="memo" aria-label="${ref(b,c)} 메모" placeholder="깨달은 점, 질문, 기도 제목을 자유롭게 적어 보세요."></textarea>
+    ${guideBox(b)}
+    ${FIELDS.map(([k,l,h])=>`<section class="fld"><label for="f-${k}">${l}</label><textarea class="memo" id="f-${k}" data-f="${k}" rows="${k==='text'?6:k==='med'?4:k==='sub'?1:2}" placeholder="${h}"></textarea>${k==='pair'?'<div id="pairs"></div>':''}</section>`).join('')}
     <div class="state"><span id="st" role="status"></span><span id="len"></span></div>
     <h3>자동으로 정리된 주제</h3><div class="chips" id="chips"></div>
     <footer>주제가 맞지 않으면 ×로 빼고, 빠진 주제는 직접 넣으세요. 메모에 #단어 를 쓰면 그 이름의 주제가 생겨요.</footer>`;
-  const m=$('memo'); m.value=doc()?.text||''; grow(); drawChips();
-  m.oninput=()=>{dirty=true;grow();status('쓰는 중…');clearTimeout(timer);timer=setTimeout(flush,700)};
-  m.onblur=()=>flush();
+  fill(); drawChips();
+  boxes().forEach(m=>{ m.oninput=()=>{dirty=true;grow(m);status('쓰는 중…');clearTimeout(timer);timer=setTimeout(flush,700)}; m.onblur=()=>{ if(dirty){clearTimeout(timer);timer=setTimeout(flush,400)} } }); // 바로 저장하면 화면이 다시 그려져 누르던 버튼이 사라진다
   $('prev').onclick=()=>step(-1); $('next').onclick=()=>step(1);
 }
 function step(d){ let {b,c}=cur; c+=d; if(c<1){b=BOOKS[b.i-1];c=b.n}else if(c>b.n){b=BOOKS[b.i+1];c=1} go(b.id+'-'+c) }
@@ -396,25 +507,38 @@ let dirty=false, timer;
 const nid = () => 'n-'+cur.b.id+'-'+cur.c;
 const doc = () => docs[nid()];
 function status(t,bad){ const s=$('st'); if(s){s.textContent=t; s.style.color=bad?'light-dark(#b3202c,#ff9aa2)':''} else if(bad) toast(t) }
-function grow(){ const m=$('memo'); const y=scrollY; m.style.height='auto'; m.style.height=m.scrollHeight+8+'px'; scrollTo(0,y); $('len').textContent=m.value.length?m.value.length.toLocaleString()+'자':'' }
+const boxes = () => [...document.querySelectorAll('textarea[data-f]')];
+const val = (d,k) => (k==='text'?d?.text:d?.f?.[k])||'';
+function fill(){ const d=doc(); boxes().forEach(m=>{ const t=val(d,m.dataset.f); if(m.value!==t) m.value=t; grow(m) }) }
+function grow(m){ const y=scrollY; m.style.height='auto'; m.style.height=m.scrollHeight+2+'px'; scrollTo(0,y); const n=boxes().reduce((a,x)=>a+x.value.length,0); $('len').textContent=n?n.toLocaleString()+'자':'' }
+function drawPairs(){
+  const P=$('pairs'); if(!P) return; const me=cur.b.id+'-'+cur.c, mine=findRefs(doc()?.f?.pair);
+  const known=PAIRS.flatMap(([a,b,w])=>[[a,b,w],[b,a,w]]).filter(([a])=>findRefs(a)[0].id===me).filter(([,b])=>!mine.some(m=>m.s===b));
+  const from=notes().filter(n=>n.b.id+'-'+n.c!==me&&findRefs(n.f?.pair).some(x=>x.id===me));
+  P.innerHTML=(mine.length?`<div class="chips">${mine.map(x=>`<span class="chip add"><button data-go="${x.id}">${esc(x.s)} 열기</button></span>`).join('')}</div>`:'')+
+    known.map(([a,b,w])=>`<div class="sug"><span>${a} ↔ <button class="ref" data-go="${findRefs(b)[0].id}">${b}</button><small>${w}</small></span><button class="btn" data-pair="${b}" aria-label="${b} 넣기">넣기</button></div>`).join('')+
+    (from.length?`<p class="hint">이 장을 짝으로 적은 노트: ${from.map(n=>`<button class="ref" data-go="${n.b.id}-${n.c}">${ref(n.b,n.c)}</button>`).join(' ')}</p>`:'');
+}
 function save(id,d){ if(d) docs[id]=d; else delete docs[id]; put(id,d) }
 function flush(){
   clearTimeout(timer); if(!dirty) return; dirty=false;
-  const m=$('memo'); if(!m||cur.k!=='ch') return;
-  const id=nid(), old=docs[id], text=m.value;
-  if(text===(old?.text||'')) return status('저장됨');
+  if(cur.k!=='ch'||!boxes().length) return;
+  const id=nid(), old=docs[id], f={}; let text='', any=false, same=true;
+  boxes().forEach(m=>{ const k=m.dataset.f, v=m.value; if(v!==val(old,k)) same=false; if(v.trim()) any=true; if(k==='text') text=v; else if(v.trim()) f[k]=v });
+  if(same) return status('저장됨');
   status('저장하는 중…');
-  if(!text.trim()){ if(old){ save(id,null); toast('메모를 비웠어요.','되돌리기',()=>{save(id,old);if(cur.k==='ch'&&nid()===id)$('memo').value='';dirty=false;refresh()}) } }
-  else save(id,{text,add:old?.add||[],del:old?.del||[],at:Date.now()});
+  if(!any){ if(old){ save(id,null); toast('노트를 비웠어요.','되돌리기',()=>{dirty=false;save(id,old);refresh()}) } }
+  else save(id,{text,f,add:old?.add||[],del:old?.del||[],at:Date.now()});
   drawList(); drawChips();
 }
 function drawChips(){
+  drawPairs();
   const C=$('chips'); if(!C) return; const {names}=index(), d=doc(), ids=d?Object.keys(topicsOf(d)):[];
   C.innerHTML=ids.map(i=>`<span class="chip"><button data-go="topic-${esc(i)}">${esc(names[i])}</button><button data-rm="${esc(i)}" aria-label="${esc(names[i])} 빼기">×</button></span>`).join('')+
     (d?'<span class="chip add"><button id="addTopic">주제 직접 넣기</button></span>':'<span class="empty" style="padding:0">메모를 쓰면 여기에 주제가 나타나요.</span>');
 }
 function tagNote(tid,on){
-  flush(); const d=doc(); if(!d) return; const auto=!!analyse(d.text).hits[tid];
+  flush(); const d=doc(); if(!d) return; const auto=!!analyse(d).hits[tid];
   const add=(d.add||[]).filter(x=>x!==tid), del=(d.del||[]).filter(x=>x!==tid);
   if(on&&!auto) add.push(tid); if(!on&&auto) del.push(tid);
   save(nid(),{...d,add,del}); drawList(); drawChips();
@@ -424,8 +548,8 @@ function tagNote(tid,on){
 const D=$('dlg'); const open=h=>{D.innerHTML=h;D.showModal()}; const close=()=>D.close();
 D.addEventListener('click',e=>{ if(e.target===D||e.target.closest('[data-close]')) close() });
 function pickTopic(){
-  const {names}=index(), mine=Object.keys(topicsOf(doc()||{text:''}));
-  const ids=[...topics.map(t=>t.id),...Object.keys(analyse(doc().text).tags)].filter(i=>!mine.includes(i));
+  const {names}=index(), mine=Object.keys(topicsOf(doc()||{}));
+  const ids=[...topics.map(t=>t.id),...Object.keys(analyse(doc()).tags)].filter(i=>!mine.includes(i));
   open(`<h2>주제 직접 넣기</h2><div class="chips">${ids.map(i=>`<span class="chip add"><button data-add="${esc(i)}">${esc(names[i])}</button></span>`).join('')}</div><div class="acts"><button class="btn" id="newTopic">새 주제 만들기</button><button class="btn" data-close>닫기</button></div>`);
 }
 function editTopic(id){
@@ -450,9 +574,9 @@ let tt; function toast(t,act,fn){ const E=$('toast'); E.innerHTML=`<span>${esc(t
 
 /* ───────── 복사와 백업 ───────── */
 async function copyText(t,what){ try{await navigator.clipboard.writeText(t);toast(what+' 복사했어요.')}catch{ open(`<h2>복사하기</h2><p>아래 글을 길게 눌러 복사해 주세요.</p><textarea style="width:100%;height:40vh" readonly>${esc(t)}</textarea><div class="acts"><button class="btn" data-close>닫기</button></div>`) } }
-const asText = (title,items) => title+'\n\n'+items.map(({n,parts})=>'['+ref(n.b,n.c)+']\n'+parts.join('\n')).join('\n\n');
+const asText = (title,items) => title+'\n\n'+items.map(({n,parts})=>'['+ref(n.b,n.c)+']\n'+parts.map(p=>p.l+': '+p.t).join('\n')).join('\n\n');
 function copyView(){
-  if(cur.k==='book') return copyText(asText(cur.b.name,notes().filter(n=>n.b.id===cur.b.id).map(n=>({n,parts:[n.text]}))),cur.b.name+' 노트를');
+  if(cur.k==='book') return copyText(asText(cur.b.name,notes().filter(n=>n.b.id===cur.b.id).map(n=>({n,parts:body(n)}))),cur.b.name+' 노트를');
   const {map,names}=index(); copyText(asText(names[cur.id],map[cur.id]||[]),names[cur.id]+' 노트를');
 }
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())};
@@ -466,14 +590,14 @@ function backup(){
    <p>지금까지 쓴 노트 ${N.length}개</p>
    <div class="acts"><button class="btn pri" id="bj">백업 파일 받기</button><button class="btn" id="bi">백업 불러오기</button><button class="btn" id="bt">글로 전체 복사</button><button class="btn" data-close>닫기</button></div><input type="file" id="bf" accept=".json,application/json" hidden>`);
   $('bj').onclick=()=>saveFile('성경공부노트_'+stamp()+'.json',JSON.stringify({app:'bible-notes',v:1,docs},null,1),'application/json');
-  $('bt').onclick=()=>{close();copyText(asText('성경공부 노트',N.map(n=>({n,parts:[n.text]}))),'전체 노트를')};
+  $('bt').onclick=()=>{close();copyText(asText('성경공부 노트',N.map(n=>({n,parts:body(n)}))),'전체 노트를')};
   $('bi').onclick=()=>$('bf').click();
   $('bf').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
     try{ const j=JSON.parse(await f.text()); if(j.app!=='bible-notes'||!j.docs) throw 0; let n=0,k=0;
       const strs=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
       for(const [id,d] of Object.entries(j.docs)){
         const m=id.match(/^n-(\w{3})-(\d+)$/), at=+d?.at||0; let v;
-        if(m&&BOOK[m[1]]&&+m[2]>=1&&+m[2]<=BOOK[m[1]].n&&typeof d.text==='string'&&d.text.trim()) v={text:d.text,add:strs(d.add),del:strs(d.del),at};
+        if(m&&BOOK[m[1]]&&+m[2]>=1&&+m[2]<=BOOK[m[1]].n&&d) { const f={}; FIELDS.forEach(([k])=>{ if(k!=='text'&&typeof d.f?.[k]==='string'&&d.f[k].trim()) f[k]=d.f[k] }); v={text:typeof d.text==='string'?d.text:'',f,add:strs(d.add),del:strs(d.del),at}; if(!body(v).length) continue }
         else if(/^t-\w+$/.test(id)&&d){ const b=TOPICS.some(t=>'t-'+t[0]===id); if(!b&&typeof d.name!=='string') continue; v={words:strs(d.words),at}; if(!b) v.name=d.name.slice(0,20) }
         else continue;
         if(docs[id]&&(docs[id].at||0)>=at){k++;continue}
@@ -488,6 +612,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button'); if(!t) return; const d=t.dataset;
   if('go' in d){ if(D.open)close(); return go(d.go) }
   if(d.tab){ flush(); setTab(d.tab); query=''; $('q').value=''; return drawList() }
+  if(d.pair){ const m=$('f-pair'); m.value=(m.value.trim()?m.value.trimEnd()+', ':'')+d.pair; dirty=true; grow(m); return flush() }
   if(d.rm) return tagNote(d.rm,false);
   if(d.add){ close(); return tagNote(d.add,true) }
   ({home:()=>{query='';$('q').value='';go('')},backup,copy:copyView,addTopic:()=>{flush();pickTopic()},newTopic:()=>{if(D.open)close();editTopic()},editTopic:()=>editTopic(cur.id)})[t.id]?.();
