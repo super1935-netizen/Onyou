@@ -1,0 +1,30 @@
+{
+  "id": "./",
+  "name": "성경공부 노트",
+  "short_name": "성경공부 노트",
+  "description": "성경 장별 메모를 주제별로 자동 정리하는 노트",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#5a1429",
+  "theme_color": "#5a1429",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
