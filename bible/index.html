@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>성경공부 노트</title>
-<meta name="claude:search" content="성경공부 노트. 성경 66권을 책장에서 골라 장마다 소주제, 핵심구절, 배경, 짝이 되는 말씀, 묵상을 쓰면 믿음, 기도, 은혜 같은 주제별로 자동 정리해 주는 개인 노트 앱이다. 손글씨 노트 사진을 찍으면 Claude가 읽어 칸별로 정리해 준다. 책별 길잡이, 권별 보기, 주제별 보기, 검색, 백업이 있다. 와인색 책장 모양 화면. Bible study notebook, journal by chapter and topic.">
+<meta name="claude:search" content="성경공부 노트. 성경 66권을 책장에서 골라 장마다 소주제, 핵심구절, 배경, 짝이 되는 말씀, 묵상을 쓰면 믿음, 기도, 은혜 같은 주제별로 자동 정리해 주는 개인 노트 앱이다. 손글씨 노트 사진을 찍으면 AI가 읽어 칸별로 정리해 준다. 책별 길잡이, 권별 보기, 주제별 보기, 검색, 백업이 있다. 와인색 책장 모양 화면. Bible study notebook, journal by chapter and topic.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#5a1429">
 <link rel="manifest" href="manifest.webmanifest">
@@ -99,6 +99,9 @@ body.detail aside{display:none}body:not(.detail) main{display:none}
 .thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}.thumbs>*{position:relative;display:block}
 .thumbs img{display:block;height:104px;max-width:160px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
 .thumbs span button{position:absolute;top:0;right:0;width:44px;height:44px;background:rgba(42,17,24,.78);color:#fff;border-radius:0 4px 0 12px;font-size:20px}
+.nopic{display:block;padding:14px;border:1px dashed var(--mute);border-radius:4px;font-size:14px;color:var(--mute)}
+dialog ol{padding-left:1.3em;margin:0 0 8px}dialog li{margin-bottom:6px}dialog a{color:var(--wineink);font-weight:600}
+dialog input[type=password]{width:100%;height:46px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);padding:0 12px;font-size:16px}
 .big{display:block;max-width:100%;margin:auto;border-radius:4px}
 .where{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:18px}
 select{height:46px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:0 10px}
@@ -586,15 +589,75 @@ function editTopic(id){
 }
 let tt; function toast(t,act,fn){ const E=$('toast'); E.innerHTML=`<span>${esc(t)}</span>${act?`<button>${act}</button>`:'<span></span>'}`; E.hidden=false; clearTimeout(tt); tt=setTimeout(()=>E.hidden=true,act?9000:3500); if(act) E.querySelector('button').onclick=()=>{E.hidden=true;fn()} }
 
-/* ───────── 손글씨 사진 정리: 고르기 → Claude가 읽기 → 확인하고 저장 ───────── */
+/* ───────── 손글씨 사진 정리: 고르기 → AI가 읽기 → 확인하고 저장 ───────── */
 const PID=/^[\w-]{16,64}$/;
-const ERR={not_granted:'Claude 사용이 허용되지 않았어요. 페이지를 새로 열고 다시 누르면 허용할지 물어봐요.',sampling_disabled:'이 계정에서는 Claude를 쓸 수 없어요.',images_unavailable:'이 화면에서는 사진을 보낼 수 없어요. 웹 브라우저로 claude.ai를 열어 다시 해 보세요.',image_rejected:'이 사진은 읽을 수 없는 형식이에요. 다른 사진으로 해 보세요.',rate_limited:'지금은 Claude 사용 한도에 걸렸어요. 잠시 뒤 다시 해 보세요.',session_expired:'로그인이 풀렸어요. 다시 로그인해 주세요.',refused:'Claude가 이 사진을 정리하지 못했어요. 다른 사진으로 해 보세요.',invalid_json:'정리 결과를 읽지 못했어요. 다시 눌러 주세요.'};
+const ERR={not_granted:'Claude 사용이 허용되지 않았어요. 페이지를 새로 열고 다시 누르면 허용할지 물어봐요.',sampling_disabled:'이 계정에서는 Claude를 쓸 수 없어요.',images_unavailable:'이 화면에서는 사진을 보낼 수 없어요. 웹 브라우저로 claude.ai를 열어 다시 해 보세요.',image_rejected:'이 사진은 읽을 수 없는 형식이에요. 다른 사진으로 해 보세요.',rate_limited:'지금은 AI 사용 한도에 걸렸어요. 잠시 뒤 다시 해 보세요.',session_expired:'로그인이 풀렸어요. 다시 로그인해 주세요.',refused:'AI가 이 사진을 정리하지 못했어요. 다른 사진으로 해 보세요.',invalid_json:'정리 결과를 읽지 못했어요. 다시 눌러 주세요.'};
+Object.assign(ERR,{bad_key:'API 키가 맞지 않거나 막혀 있어요. 아래 연결 설정에서 키를 다시 넣어 주세요.',region:'이 키로는 무료로 쓸 수 없는 지역이라고 해요. Google AI Studio에서 결제 설정을 확인해 주세요.',busy:'Google 서버가 바빠요. 잠시 뒤 다시 해 보세요.',cut:'내용이 너무 길어 중간에 끊겼어요. 사진을 나누어 해 보세요.',no_model:'이 키로 쓸 수 있는 사진 읽기 모델을 찾지 못했어요.',offline:'인터넷에 연결되어 있지 않아요. 연결한 뒤 다시 해 보세요.'});
+
+/* 설치한 앱에서 사진 읽기: 사용자가 직접 넣은 Google Gemini API 키로 Google에 바로 보낸다.
+   키는 이 기기의 localStorage에만 두고, 백업 파일과 주소에는 넣지 않는다. */
+const GKEY='bible-gemini', GURL='https://generativelanguage.googleapis.com/v1beta/';
+async function gfetch(path,key,opt={}){
+  let res; try{ res=await fetch(GURL+path,{...opt,headers:{'x-goog-api-key':key,...(opt.body?{'content-type':'application/json'}:{})}}) }
+  catch(e){ throw{code:e?.name==='AbortError'?'cancelled':navigator.onLine===false?'offline':'busy'} }
+  const j=await res.json().catch(()=>null); if(res.ok) return j;
+  const t=JSON.stringify(j||'');
+  throw{status:res.status,code:/location is not supported|not available in your country/i.test(t)?'region':/API_KEY_INVALID/.test(t)||res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':res.status===404?'no_model':res.status>=500?'busy':'refused'};
+}
+async function gmodel(key){           // 모델 이름은 자주 바뀌므로 목록에서 가장 새 Flash를 고른다
+  let all=[],tok=''; do{ const j=await gfetch('models?pageSize=200'+(tok?'&pageToken='+encodeURIComponent(tok):''),key); all.push(...(j?.models||[])); tok=j?.nextPageToken }while(tok);
+  const ok=all.filter(m=>m.supportedGenerationMethods?.includes('generateContent')).map(m=>m.name);
+  if(ok.includes('models/gemini-flash-latest')) return 'models/gemini-flash-latest';
+  const best=ok.map(n=>[n,n.match(/^models\/gemini-(\d+)(?:\.(\d+))?-flash$/)]).filter(x=>x[1]).sort((a,b)=>b[1][1]-a[1][1]||(b[1][2]||0)-(a[1][2]||0))[0];
+  if(!best) throw{code:'no_model'}; return best[0];
+}
+const b64=b=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(b)});
+async function gread(prompt,images,signal){
+  const g=ls.get(GKEY)||{};
+  const body=JSON.stringify({contents:[{role:'user',parts:[...await Promise.all(images.map(async b=>({inlineData:{mimeType:'image/jpeg',data:await b64(b)}}))),{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}});
+  const ask=m=>gfetch(m+':generateContent',g.key,{method:'POST',body,signal});
+  let j; try{ j=await ask(g.model) }catch(e){ if(e.code!=='no_model') throw e; g.model=await gmodel(g.key); ls.set(GKEY,g); j=await ask(g.model) }
+  const c=j?.candidates?.[0]; if(!c||j.promptFeedback?.blockReason) throw{code:'refused'};
+  if(c.finishReason==='MAX_TOKENS') throw{code:'cut'}; if(c.finishReason&&c.finishReason!=='STOP') throw{code:'refused'};
+  const t=(c.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
+  try{ return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)) }catch{ throw{code:'invalid_json'} }
+}
+function keyView(){
+  const g=ls.get(GKEY); keep=false;
+  const h=`<h2>사진 읽기 연결</h2><p>이 앱에서 손글씨를 읽으려면 Google의 Gemini AI를 연결해야 해요. 처음 한 번만 하면 돼요.</p>
+   <ol><li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>를 열고 Google 계정으로 로그인하세요.</li><li><b>API 키 만들기</b>(Create API key)를 누르세요.</li><li>만들어진 키를 복사해 아래에 붙여 넣으세요.</li></ol>
+   <label for="gk">Gemini API 키</label><input type="password" id="gk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${g?.key?'연결되어 있어요. 바꾸려면 새 키를 넣으세요.':'여기에 붙여 넣기'}">
+   <p>고른 사진은 Google로 보내져요. 무료로 쓰면 Google이 사진과 글을 서비스 개선에 쓰고 사람이 볼 수도 있으니, 남에게 보이면 안 되는 내용은 찍지 마세요. 무료 사용량에는 한도가 있어요.</p>
+   <p>키는 비밀번호처럼 다뤄 주세요. 이 기기에만 저장되고 백업 파일에는 들어가지 않아요.</p><p id="ge" role="alert"></p>
+   <div class="acts"><button class="btn pri" id="gs">연결하기</button><button class="btn" id="gc">닫기</button>${g?.key?'<button class="btn" id="gd">연결 끊기</button>':''}</div>`;
+  if(D.open) D.innerHTML=h; else open(h);
+  $('gc').onclick=()=>{ if(shots.length){keep=true;pickView()} else close() };
+  $('gs').onclick=async e=>{
+    const key=$('gk').value.trim(); if(!key||/[^\x21-\x7e]/.test(key)){$('ge').textContent='키를 붙여 넣어 주세요.';return}
+    e.target.disabled=true; $('ge').textContent='키를 확인하고 있어요…';
+    try{ const model=await gmodel(key); if(!ls.set(GKEY,{key,model})) throw{code:'full'}; if($('gs')===e.target){keep=true;pickView('연결했어요. 이제 사진을 넣어 주세요.')} }
+    catch(x){ if($('ge')){$('ge').textContent=x?.code==='bad_key'?'키가 맞지 않아요. 빠진 글자 없이 다시 복사해 주세요.':ERR[x?.code]||'연결하지 못했어요. 다시 해 보세요.';e.target.disabled=false} }
+  };
+  if($('gd')) $('gd').onclick=()=>{ try{localStorage.removeItem(GKEY)}catch{} close(); toast('사진 읽기 연결을 끊었어요.') };
+}
+
+/* 사진 보관: claude.ai에서는 계정, 설치한 앱에서는 이 기기의 IndexedDB */
+let idb; const pdb=()=>idb??=new Promise((ok,no)=>{const q=indexedDB.open('bible-photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>ok(q.result);q.onerror=()=>{idb=null;no(q.error)}});
+const ptx=async(mode,f)=>{const d=await pdb();return new Promise((ok,no)=>{const t=d.transaction('p',mode),q=f(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+async function photoPut(blob){
+  if(window.claude) return (await (await claude.use('assets')).upload(blob,{type:'image/jpeg'})).id;
+  const id='local-'+[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  await ptx('readwrite',o=>o.put(blob,id)); navigator.storage?.persist?.().catch(()=>{}); return id;
+}
+const photoDel=async id=>window.claude?(await claude.use('assets'))?.delete(id):ptx('readwrite',o=>o.delete(id));
+const purls={}; async function photoUrl(id){ if(cloud) return '/_blob/'+id; if(purls[id]) return purls[id]; const b=await ptx('readonly',o=>o.get(id)); return b?purls[id]=URL.createObjectURL(b):'' }
+function loadPics(box){ box.querySelectorAll('img[data-pid]').forEach(async m=>{ const u=await photoUrl(m.dataset.pid).catch(()=>''); if(u) m.src=u; else m.replaceWith(Object.assign(document.createElement('span'),{className:'nopic',textContent:'이 기기에 없는 사진'})) }) }
 let shots=[], shotFor='', ctl=null;
 function endPhoto(){ ctl?.abort(); ctl=null; keep=false; shots.forEach(x=>URL.revokeObjectURL(x.url)); shots=[]; }
 D.addEventListener('close',()=>{ if(keep||shots.length) endPhoto() });
 function photoStart(where){
   flush(); shotFor=where;
-  if(!window.claude) return open(`<h2>손글씨 사진으로 정리하기</h2><p>사진을 읽는 일은 Claude가 하기 때문에 claude.ai에 있는 성경공부 노트에서만 할 수 있어요.</p><p>거기서 정리한 뒤 백업 파일을 받아 이 앱에서 불러오면 글을 옮길 수 있어요. 사진은 옮겨지지 않아요.</p><div class="acts"><button class="btn" data-close>닫기</button></div>`);
+  if(!window.claude&&!ls.get(GKEY)?.key) return keyView();
   open(''); keep=true; pickView();
 }
 function pickView(msg){
@@ -603,9 +666,9 @@ function pickView(msg){
    <div class="thumbs">${shots.map((x,i)=>`<span><img src="${x.url}" alt="고른 사진 ${i+1}"><button id="x${i}" aria-label="사진 ${i+1} 빼기">×</button></span>`).join('')}</div>
    <p id="pe" role="alert">${esc(msg||'')}</p>
    <div class="acts"><button class="btn" id="pc">사진 찍기</button><button class="btn" id="pg">사진 고르기</button></div>
-   <div class="acts"><button class="btn pri" id="pgo"${shots.length?'':' disabled'}>읽고 정리하기</button><button class="btn" data-close>취소</button></div>
+   <div class="acts"><button class="btn pri" id="pgo"${shots.length?'':' disabled'}>읽고 정리하기</button><button class="btn" data-close>취소</button>${window.claude?'':'<button class="btn" id="gset">연결 설정</button>'}</div>
    <input type="file" id="fc" accept="image/*" capture="environment" hidden><input type="file" id="fg" accept="image/*" multiple hidden>`;
-  $('pc').onclick=()=>$('fc').click(); $('pg').onclick=()=>$('fg').click(); $('pgo').onclick=analysePhotos;
+  $('pc').onclick=()=>$('fc').click(); $('pg').onclick=()=>$('fg').click(); $('pgo').onclick=analysePhotos; if($('gset')) $('gset').onclick=keyView;
   shots.forEach((x,i)=>$('x'+i).onclick=()=>{URL.revokeObjectURL(x.url);shots.splice(i,1);pickView()});
   $('fc').onchange=$('fg').onchange=async e=>{
     const fs=[...e.target.files]; let bad='';
@@ -644,15 +707,19 @@ JSON 하나로만 답하세요. 예:
 {"book":"요한복음","ch":3,"fields":{"sub":{"v":"거듭남","from":"suggested"},"med":{"v":"…","from":"written"}}}`;
 async function analysePhotos(){
   ctl=new AbortController(); const mine=ctl;
-  D.innerHTML=`<h2>손글씨를 읽고 있어요</h2><div class="thumbs">${shots.map(x=>`<span><img src="${x.url}" alt=""></span>`).join('')}</div><p id="pw" role="status">보통 1분쯤 걸려요. 처음에는 Claude 사용을 허용할지 물어봐요.</p><div class="acts"><button class="btn" id="ps">멈추기</button></div>`;
+  D.innerHTML=`<h2>손글씨를 읽고 있어요</h2><div class="thumbs">${shots.map(x=>`<span><img src="${x.url}" alt=""></span>`).join('')}</div><p id="pw" role="status">${window.claude?'보통 1분쯤 걸려요. 처음에는 Claude 사용을 허용할지 물어봐요.':'1분쯤 걸릴 수 있어요. 끝날 때까지 이 화면을 켜 두세요.'}</p><div class="acts"><button class="btn" id="ps">멈추기</button></div>`;
   $('ps').onclick=()=>{mine.abort();pickView()};
   try{
+    let j;
+    if(!window.claude) j=await gread(askText(shots.length,true),(await Promise.all(shots.map(halves))).flat(),mine.signal);
+    else {
     const sample=await claude.use('sample'); if(mine.signal.aborted) return; if(!sample) throw{code:'sampling_disabled'};
     const lim=await sample.limits().catch(()=>null); if(!lim?.images) throw{code:'images_unavailable'};
     if(shots.length>lim.images.maxCount) return pickView('한 번에 '+lim.images.maxCount+'장까지 할 수 있어요.');
     const split=shots.length*2<=lim.images.maxCount;
     const images=split?(await Promise.all(shots.map(halves))).flat():shots.map(x=>x.blob);
-    const j=await sample.json(askText(shots.length,split),{images,modelTier:'complex',signal:mine.signal,onText:()=>{const w=$('pw');if(w)w.textContent='칸에 맞게 정리하고 있어요…'}});
+    j=await sample.json(askText(shots.length,split),{images,modelTier:'complex',signal:mine.signal,onText:()=>{const w=$('pw');if(w)w.textContent='칸에 맞게 정리하고 있어요…'}});
+    }
     if(mine.signal.aborted||!keep) return;
     const got=FIELDS.map(([k,l])=>({k,l,v:j?.fields?.[k]?.v,own:j?.fields?.[k]?.from!=='suggested'})).filter(x=>typeof x.v==='string'&&x.v.trim());
     if(!got.some(x=>x.own)) return pickView('손글씨를 읽지 못했어요. 더 밝고 가깝게 다시 찍어 보세요.');
@@ -666,7 +733,7 @@ function review(j,got){
    <div class="thumbs">${shots.map((x,i)=>`<span><img src="${x.url}" alt="사진 ${i+1}"></span>`).join('')}</div>
    ${shotFor&&found&&found!==shotFor?`<p>사진에는 ${ref(fb,fc)}이라고 적힌 것 같아요. 맞으면 아래에서 바꿔 주세요.</p>`:''}
    <div class="where"><select id="rb" aria-label="성경"><option value="">성경 고르기</option>${BOOKS.map(b=>`<option value="${b.id}"${b.id===pb?' selected':''}>${b.name}</option>`).join('')}</select><select id="rc" aria-label="장"></select></div>
-   ${got.map(x=>`<section class="fld"><label class="ck"><input type="checkbox" id="c-${x.k}" checked> ${x.l}${x.own?'':'<small>Claude 제안</small>'}</label><textarea class="memo" id="r-${x.k}" aria-label="${x.l}" rows="2"></textarea></section>`).join('')}
+   ${got.map(x=>`<section class="fld"><label class="ck"><input type="checkbox" id="c-${x.k}" checked> ${x.l}${x.own?'':'<small>AI 제안</small>'}</label><textarea class="memo" id="r-${x.k}" aria-label="${x.l}" rows="2"></textarea></section>`).join('')}
    <p id="re" role="alert"></p><p>이미 쓴 내용이 있으면 지우지 않고 그 아래에 이어 붙여요.</p>
    <div class="acts"><button class="btn pri" id="rs">노트에 저장</button><button class="btn" id="rx">버리기</button></div>`;
   const chs=v=>{ const b=BOOK[$('rb').value]; $('rc').innerHTML=b?Array.from({length:b.n},(_,i)=>`<option value="${i+1}"${i+1===+v?' selected':''}>${i+1}${chapWord(b)}</option>`).join(''):'<option value="">장</option>'; if(b&&!v) $('rc').insertAdjacentHTML('afterbegin','<option value="" selected>장 고르기</option>') };
@@ -680,28 +747,27 @@ function review(j,got){
     if(!picked.length){$('re').textContent='저장할 칸을 하나 이상 골라 주세요.';return}
     e.target.disabled=$('rx').disabled=true; $('re').textContent='사진과 함께 저장하는 중이에요…';
     const ids=[]; let lost=0;
-    const as=await claude.use('assets').catch(()=>null);
-    for(const x of shots){ try{ids.push((await as.upload(x.blob,{type:'image/jpeg'})).id)}catch{lost++} }
+    for(const x of shots){ try{ids.push(await photoPut(x.blob))}catch{lost++} }
     flush(); const id='n-'+b+'-'+c, old=docs[id], n={text:'',add:[],del:[],...old,f:{...old?.f},at:Date.now()};
     for(const [k,v] of picked){ const was=val(old,k).trimEnd(), all=!was?v:was.includes(v)?was:was+(k==='pair'?', ':k==='sub'?'\n':'\n\n')+v; if(k==='text') n.text=all; else n.f[k]=all }
     if(ids.length) n.photos=[...(old?.photos||[]),...ids];
     save(id,n); close(); go(b+'-'+c);
-    toast(ref(BOOK[b],+c)+'에 저장했어요.'+(lost?' 사진은 보관하지 못했어요.':''),'되돌리기',()=>{ dirty=false; save(id,old||null); refresh(); ids.forEach(i=>as.delete(i).catch(()=>{})) });
+    toast(ref(BOOK[b],+c)+'에 저장했어요.'+(lost?' 사진은 보관하지 못했어요.':''),'되돌리기',()=>{ dirty=false; save(id,old||null); refresh(); ids.forEach(i=>photoDel(i).catch(()=>{})) });
   };
   D.scrollTop=0;
 }
 function drawPhotos(){
   const P=$('photos'); if(!P) return; const a=(doc()?.photos||[]).filter(x=>PID.test(x));
-  const h=!a.length?'':!cloud?`<p class="hint">사진 ${a.length}장은 claude.ai의 노트에서 볼 수 있어요.</p>`:`<div class="thumbs">${a.map((x,i)=>`<button data-view="${x}" aria-label="손글씨 사진 ${i+1} 크게 보기"><img src="/_blob/${x}" alt="손글씨 사진 ${i+1}" loading="lazy"></button>`).join('')}</div>`;
-  if(P.dataset.h!==h){ P.dataset.h=h; P.innerHTML=h }
+  const h=!a.length?'':`<div class="thumbs">${a.map((x,i)=>`<button data-view="${x}" aria-label="손글씨 사진 ${i+1} 크게 보기"><img data-pid="${x}" alt="손글씨 사진 ${i+1}"></button>`).join('')}</div>`;
+  if(P.dataset.h!==h){ P.dataset.h=h; P.innerHTML=h; loadPics(P) }
 }
 function photoView(x){
   const id=nid(); let sure=false;
-  open(`<img class="big" src="/_blob/${x}" alt="손글씨 사진"><div class="acts"><button class="btn" data-close>닫기</button><button class="btn" id="pd">사진 지우기</button></div>`);
+  open(`<img class="big" data-pid="${x}" alt="손글씨 사진"><div class="acts"><button class="btn" data-close>닫기</button><button class="btn" id="pd">사진 지우기</button></div>`); loadPics(D);
   $('pd').onclick=async e=>{ if(!sure){sure=true;e.target.textContent='한 번 더 누르면 지워요';e.target.classList.add('sure');return}
     flush(); const d=docs[id]; close(); if(!d) return; const n={...d,photos:d.photos.filter(y=>y!==x),at:Date.now()};
     save(id,body(n).length||n.photos.length?n:null); refresh(); toast('사진을 지웠어요.');
-    const as=await claude.use('assets').catch(()=>null); as?.delete(x).catch(()=>{}) };
+    photoDel(x).catch(()=>{}) };
 }
 
 /* ───────── 복사와 백업 ───────── */
@@ -719,7 +785,7 @@ async function saveFile(name,data,type){
 function backup(){
   if(!ready) return; flush(); const N=notes();
   open(`<h2>백업</h2><p>${cloud?'노트는 claude.ai 계정에 나만 볼 수 있게 저장돼요.':'노트는 이 기기의 브라우저에만 저장돼요. 인터넷 기록을 지우거나 기기를 바꾸면 사라지니 가끔 백업해 두세요.'}</p>
-   <p>지금까지 쓴 노트 ${N.length}개</p>
+   <p>지금까지 쓴 노트 ${N.length}개. 백업 파일에는 글만 들어가고 사진은 들어가지 않아요.</p>
    <div class="acts"><button class="btn pri" id="bj">백업 파일 받기</button><button class="btn" id="bi">백업 불러오기</button><button class="btn" id="bt">글로 전체 복사</button><button class="btn" data-close>닫기</button></div><input type="file" id="bf" accept=".json,application/json" hidden>`);
   $('bj').onclick=()=>saveFile('성경공부노트_'+stamp()+'.json',JSON.stringify({app:'bible-notes',v:1,docs},null,1),'application/json');
   $('bt').onclick=()=>{close();copyText(asText('성경공부 노트',N.map(n=>({n,parts:body(n)}))),'전체 노트를')};
